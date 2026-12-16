@@ -1,8 +1,7 @@
 # weights/model2 — trained artifacts go here
 
-**Status: no trained model is included in this delivery.** Training could not be
-run where the delivery was prepared (no access to the Hugging Face Hub or the
-corpus site, no GPU). `models/model2.py` therefore raises
+**Status: no trained model is included yet.** Training has not been run (it
+needs a GPU and access to the Hugging Face Hub and the corpus site). `models/model2.py` therefore raises
 `Model2NotAvailableError` until this folder is populated. It never falls back to
 the untrained base checkpoint.
 

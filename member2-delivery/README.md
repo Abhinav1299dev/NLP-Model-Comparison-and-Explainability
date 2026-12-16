@@ -3,17 +3,17 @@
 PubMedBERT relation classifier for Charaka Samhita (Nidana & Chikitsa Sthana),
 with attention-rollout explanations, packaged for the team's shared Gradio app.
 
-| | Member 1 (reference) | **Member 2 (this repo)** |
+| | Member 1 (reference) | **Member 2 (this module)** |
 |---|---|---|
 | Model | `emilyalsentzer/Bio_ClinicalBERT` | `microsoft/BiomedNLP-PubMedBERT-base-uncased-abstract-fulltext` |
 | Corpus | `jaychedaa/Ayurveda-LLM-dataset` | Charak Samhita New Edition — Nidana & Chikitsa Sthana (English translation, verse-referenced) |
 | Explainability | Captum Layer Integrated Gradients | Attention rollout + evidence sentence |
 | Exports | `models/model1.py`, `weights/model1/` | `models/model2.py`, `weights/model2/` |
 
-> **Status of this delivery.** Code, notebook, tests and documentation are complete.
-> **No trained weights are included**: the environment used to prepare it had no
-> access to the Hugging Face Hub or the corpus site. `weights/model2/` must be
-> produced by running the notebook/scripts (≈ 1–2 h on a Colab T4 GPU — estimate,
+> **Status.** Code, notebook, tests and documentation are complete.
+> **No trained weights are included yet**: training needs a GPU and network access
+> to the Hugging Face Hub and the corpus site, and has not been run. `weights/model2/`
+> is produced by running the notebook/scripts (≈ 1–2 h on a Colab T4 GPU — estimate,
 > not measured). Until then `predict()` raises `Model2NotAvailableError`.
 
 ## 1. Layout
@@ -33,7 +33,7 @@ member2-delivery/
 
 ## 2. Model
 
-* Checkpoint: `microsoft/BiomedNLP-PubMedBERT-base-uncased-abstract-fulltext` — BERT-base (uncased, own biomedical WordPiece vocabulary), pretrained from scratch on PubMed abstracts and PubMed Central full text (Gu et al., 2020, arXiv:2007.15779). MIT licence. Upstream it has been renamed *BiomedBERT* (`microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext`); the old id still resolves with transformers ≥ 4.22. Information taken from the model card; the download itself was not tested here.
+* Checkpoint: `microsoft/BiomedNLP-PubMedBERT-base-uncased-abstract-fulltext` — BERT-base (uncased, own biomedical WordPiece vocabulary), pretrained from scratch on PubMed abstracts and PubMed Central full text (Gu et al., 2020, arXiv:2007.15779). MIT licence. Upstream it has been renamed *BiomedBERT* (`microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext`); the old id still resolves with transformers ≥ 4.22. Information taken from the model card; the download itself has not been tested yet.
 * Language: **English**. It does not understand Sanskrit or Devanagari, so only English translations are used. Romanised Sanskrit terms (e.g. *haridra*) are split into several word pieces; the notebook (§2) prints this fragmentation.
 * Fine-tuning is required: the released checkpoint is a masked-LM; the classification head is new.
 * Size ≈ 110 M parameters (≈ 420 MB fp32). CPU inference is feasible (≈ 0.1–0.5 s per sentence, estimate); training needs a GPU for reasonable time.
@@ -43,7 +43,7 @@ member2-delivery/
 
 **Final source:** *Charak Samhita New Edition* (Charak Samhita Research, Training and Skill Development Centre), carakasamhitaonline.com — English translation paragraphs of Nidana Sthana and Chikitsa Sthana, each attached to its verse reference, with chapter DOI, page revision id and URL. Licence **CC BY-NC-SA 4.0** (non-commercial, attribution, share-alike). See `data/README.md`.
 
-**Why not `shinigamiRaj/IndianVedasOriginal`?** It could not be inspected here (Hub unreachable). The only public description found (of the same author's model) points to Vedas in Griffith translations and bilingual Sanskrit/Hindi text with "structural chapters" for Ayurvedic works — no evidence of an English, verse-referenced Charaka Samhita. Keyword-filtering a mixed corpus for "Charaka" does not prove provenance. `training/inspect_hf_candidate.py` implements the required check (metadata-based identification, script/language, references, licence); notebook §3 runs it. Switch only if it reports `suitable: true`.
+**Why not `shinigamiRaj/IndianVedasOriginal`?** It has not been inspected yet (the check needs Hugging Face Hub access). The only public description found (of the same author's model) points to Vedas in Griffith translations and bilingual Sanskrit/Hindi text with "structural chapters" for Ayurvedic works — no evidence of an English, verse-referenced Charaka Samhita. Keyword-filtering a mixed corpus for "Charaka" does not prove provenance. `training/inspect_hf_candidate.py` implements the required check (metadata-based identification, script/language, references, licence); notebook §3 runs it. Switch only if it reports `suitable: true`.
 
 Both sources are distinct from Member 1's corpus.
 
@@ -150,11 +150,11 @@ Member 1 notebook (reference only; not modified): adds hand-written "anchor" sen
 * Respect CC BY-NC-SA 4.0: attribute the Charak Samhita New Edition, no commercial use, share derived data under the same licence.
 * Do not present weak-label scores as accuracy; report gold-label results with κ and support.
 
-## 13. Verification status of this delivery
+## 13. Verification status
 
-Executed here (Python 3.12, CPU, torch 2.14.1):
-* `pytest -q tests/` — 39 passed, 1 skipped (real-weights test) on transformers 5.19.0 **and** 4.46.3.
-* Tests cover: import without loading, empty/None/non-string input, missing artifacts, refusal of untrained artifacts, wrong label schema, output keys/types, label set, confidence range, evidence and cue alignment to the input, source override, save/reload, entity finder, markers, rollout maths, weak-label rules, chapter split, Cohen's κ, HTML parser (synthetic page), and a 1-epoch train → save → reload → `predict()` run on a tiny random BERT.
+Run so far (Python 3.12, CPU):
+* `pytest -q tests/` — 42 passed, 1 skipped (real-weights test) with torch 2.16.0 and transformers 5.27.1. An earlier version of the suite (39 tests) also passed with torch 2.14.1 on transformers 5.19.0 **and** 4.46.3.
+* Tests cover: import without loading, empty/None/non-string input, missing artifacts, unreadable metadata, refusal of untrained artifacts, wrong label schema, output keys/types, label set, confidence range, evidence and cue alignment to the input, source override, save/reload, entity finder, markers, rollout maths, weak-label rules, chapter split, Cohen's κ, HTML parser (synthetic page), and a 1-epoch train → save → reload → `predict()` run on a tiny random BERT.
 * Notebook: valid nbformat; every code cell parses.
 
-Not executed here: download of PubMedBERT, corpus download/parsing of the live site, `shinigamiRaj/IndianVedasOriginal` inspection, real fine-tuning, any real evaluation. No accuracy figures exist yet.
+Not run yet: download of PubMedBERT, corpus download/parsing of the live site, `shinigamiRaj/IndianVedasOriginal` inspection, real fine-tuning, any real evaluation. No accuracy figures exist yet.

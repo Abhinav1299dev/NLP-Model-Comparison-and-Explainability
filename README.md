@@ -1,7 +1,7 @@
 # NLP Model Comparison and Explainability
 
 [![CI](https://github.com/Abhinav1299dev/NLP-Model-Comparison-and-Explainability/actions/workflows/ci.yml/badge.svg)](https://github.com/Abhinav1299dev/NLP-Model-Comparison-and-Explainability/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![PyTorch](https://img.shields.io/badge/PyTorch-2-EE4C2C?logo=pytorch&logoColor=white)
 ![Transformers](https://img.shields.io/badge/Hugging%20Face-Transformers-FFD21E?logo=huggingface&logoColor=black)
 ![Status](https://img.shields.io/badge/status-in%20development-orange)
@@ -39,7 +39,7 @@ Design decisions, the labelling guideline, the evaluation plan and known limitat
 | Corpus loader, entity finder, weak labels, splits | Done |
 | Training and evaluation scripts, notebook | Done |
 | Inference API with explanations | Done |
-| Tests (39, including a 1-epoch train → save → reload → predict run on a tiny BERT) | Passing in CI |
+| Tests (42, including a 1-epoch train → save → reload → predict run on a tiny BERT) | Passing in CI |
 | Trained weights and reported F1 | Pending a GPU training run |
 | Shared Gradio app with the other team members' models | Pending integration |
 

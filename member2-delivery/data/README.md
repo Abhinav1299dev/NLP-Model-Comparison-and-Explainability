@@ -39,8 +39,8 @@ partial corpus silently.
 Not used unless it passes `python -m training.inspect_hf_candidate`. The check
 requires Charaka Samhita to be identified by **metadata** (not by keyword hits in
 the text body), predominantly English text, chapter/verse references and a
-declared licence. In the environment where this delivery was prepared the
-Hugging Face Hub was not reachable, so this inspection has **not** been run.
+declared licence. This inspection has **not** been run yet, because it needs
+access to the Hugging Face Hub.
 Public information found about the same author's model ("IndicVedas") describes
 the underlying corpus as Vedas in Griffith translations and bilingual
 Sanskrit/Hindi, with "structural chapters" for Ayurvedic works; that does not
