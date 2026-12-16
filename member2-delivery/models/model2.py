@@ -405,8 +405,13 @@ def _read_metadata(path: Path) -> dict[str, Any]:
             f"'{path}', or set {_WEIGHTS_ENV}. The base checkpoint is deliberately NOT used as a "
             f"substitute because its classification head is untrained."
         )
-    with meta_path.open(encoding="utf-8") as fh:
-        meta = json.load(fh)
+    try:
+        with meta_path.open(encoding="utf-8") as fh:
+            meta = json.load(fh)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise Model2NotAvailableError(f"'{meta_path}' could not be read as JSON: {exc}") from exc
+    if not isinstance(meta, dict):
+        raise Model2NotAvailableError(f"'{meta_path}' must contain a JSON object, got {type(meta).__name__}.")
     status = meta.get("status")
     if status != "trained" and os.environ.get(_ALLOW_UNTRAINED_ENV) != "1":
         raise Model2NotAvailableError(

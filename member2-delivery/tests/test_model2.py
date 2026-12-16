@@ -126,6 +126,18 @@ def test_missing_artifacts_raise_clear_error(missing_weights):
     assert "member2_metadata.json" in str(exc.value)
 
 
+@pytest.mark.parametrize("content", ["{not json", "[1, 2]", "\"trained\""])
+def test_unreadable_metadata_is_reported_as_unavailable(tmp_path, monkeypatch, content):
+    (tmp_path / m2.METADATA_FILENAME).write_text(content, encoding="utf-8")
+    monkeypatch.setenv("MODEL2_WEIGHTS_DIR", str(tmp_path))
+    m2.reset()
+    assert m2.is_available() is False
+    with pytest.raises(m2.Model2NotAvailableError) as exc:
+        m2.predict(SAMPLE)
+    assert m2.METADATA_FILENAME in str(exc.value)
+    m2.reset()
+
+
 def test_untrained_fixture_refused_without_explicit_opt_in(tmp_path, monkeypatch):
     path = _build_fixture(tmp_path / "model2")
     monkeypatch.setenv("MODEL2_WEIGHTS_DIR", str(path))
