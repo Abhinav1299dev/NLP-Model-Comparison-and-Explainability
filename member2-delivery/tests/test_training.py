@@ -7,7 +7,6 @@ initialised BERT for one epoch purely to exercise the save/reload path.
 
 from __future__ import annotations
 
-import json
 import os
 import sys
 from pathlib import Path
@@ -128,7 +127,7 @@ def test_charaka_parser_on_synthetic_html():
 
 
 def test_end_to_end_tiny_training_save_and_reload(tmp_path, monkeypatch):
-    torch = pytest.importorskip("torch")
+    pytest.importorskip("torch")
     from transformers import BertConfig, BertForMaskedLM
 
     from tests._fixtures import tiny_tokenizer

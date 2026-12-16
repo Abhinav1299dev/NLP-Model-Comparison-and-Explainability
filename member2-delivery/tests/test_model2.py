@@ -46,7 +46,7 @@ _FIXTURE_WORDS = (
 
 def _build_fixture(path: Path, status: str = "test_fixture", labels=None) -> Path:
     torch = pytest.importorskip("torch")
-    transformers = pytest.importorskip("transformers")
+    pytest.importorskip("transformers")
     from transformers import BertConfig, BertForSequenceClassification
 
     torch.manual_seed(0)
