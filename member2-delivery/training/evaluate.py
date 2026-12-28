@@ -81,6 +81,7 @@ def evaluate_records(model, tokenizer, records: list[dict], max_length: int, dev
     y_pred = [p[0] for p in preds]
     m = _metrics(y_true, y_pred)
     m["macro_f1_95_interval"] = macro_f1_interval(y_true, y_pred, [r.get("group", "") for r in records])
+    m["calibration_error"] = calibration_error([t == p for t, p in zip(y_true, y_pred)], [p[1] for p in preds])
     m["majority_baseline_macro_f1"] = majority_baseline(y_true)["macro_f1"]
     m["reference_label_origins"] = dict(Counter(r["label_origin"] for r in records))
     if errors_path:
@@ -130,6 +131,15 @@ def macro_f1_interval(y_true: list[str], y_pred: list[str], groups: list[str],
         scores.append(_metrics([t for t, _p in pairs], [p for _t, p in pairs])["macro_f1"])
     scores.sort()
     return [scores[int(0.025 * samples)], scores[int(0.975 * samples) - 1]]
+
+
+def calibration_error(correct: list[bool], confidence: list[float], bins: int = 10) -> float:
+    """Expected calibration error: how far confidence is from the share that is right, on average."""
+    grouped: dict[int, list[tuple[bool, float]]] = defaultdict(list)
+    for ok, conf in zip(correct, confidence):
+        grouped[min(int(conf * bins), bins - 1)].append((ok, conf))
+    gap = sum(abs(sum(ok for ok, _c in g) - sum(c for _ok, c in g)) for g in grouped.values())
+    return round(gap / max(1, len(correct)), 4)
 
 
 def main() -> None:

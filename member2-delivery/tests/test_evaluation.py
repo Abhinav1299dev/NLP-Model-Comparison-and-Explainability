@@ -31,3 +31,9 @@ def test_interval_contains_the_score_and_is_repeatable():
 
 def test_no_interval_from_a_single_chapter():
     assert evaluate.macro_f1_interval(["TREATS"] * 3, ["TREATS"] * 3, ["G0"] * 3) is None
+
+
+def test_calibration_error():
+    assert evaluate.calibration_error([True, True, True, False], [0.75] * 4) == 0.0
+    assert evaluate.calibration_error([False, False], [0.9, 0.9]) == 0.9   # sure and wrong
+    assert evaluate.calibration_error([True, False], [1.0, 1.0]) == 0.5    # 1.0 falls in the last bin
