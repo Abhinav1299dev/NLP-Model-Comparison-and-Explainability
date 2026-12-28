@@ -248,6 +248,20 @@ def test_consumption_of_food_is_not_a_disease():
     assert [e.text for e in ents] == ["milk", "kapha"]
 
 
+@pytest.mark.parametrize("text,etype,canonical", [
+    ("amalaka", "HERB", "Amalaki"), ("bibhitaka", "HERB", "Bibhitaki"), ("sunthi", "HERB", "Shunthi"),
+    ("arshas", "DISEASE", "Arsha"), ("svasa", "DISEASE", "Shwasa"), ("ghritam", "DIET", "Ghrita"),
+])
+def test_spellings_used_in_the_translation(text, etype, canonical):
+    (entity,) = m2.find_entities(f"Take {text} daily.")
+    assert entity.canonical_for(etype) == canonical
+
+
+def test_similar_names_are_not_merged():
+    # Tamalaki is a different plant, and Daksha is a person.
+    assert m2.find_entities("Tamalaki was given to Daksha.") == []
+
+
 def test_entity_finder_word_boundaries():
     assert m2.find_entities("vatara kaphaja pittala") == []
 
