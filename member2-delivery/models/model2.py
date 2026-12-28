@@ -64,6 +64,9 @@ DEFAULT_SOURCE = (
 )
 DEFAULT_MAX_LENGTH = 256
 DEFAULT_TOP_K_CUES = 5
+# A list of herbs and diseases can give dozens of pairs in one sentence, and rollout
+# needs the attention matrices of every layer for each of them.
+MAX_PAIRS_PER_BATCH = 16
 METADATA_FILENAME = "member2_metadata.json"
 _WEIGHTS_ENV = "MODEL2_WEIGHTS_DIR"
 _ALLOW_UNTRAINED_ENV = "MODEL2_ALLOW_UNTRAINED"  # tests only; never set in production
@@ -609,72 +612,72 @@ def predict_detailed(
 
     for sent in split_sentences(clean):
         ents = find_entities(sent.text)
-        pairs = candidate_pairs(ents)
-        if not pairs:
-            continue
-        marked, maps = [], []
-        for h, t, _ht, _tt in pairs:
-            m, mp = mark_entities(sent.text, (h.start, h.end), (t.start, t.end))
-            marked.append(m)
-            maps.append(mp)
-        enc = tokenizer(
-            marked, return_tensors="pt", padding=True, truncation=True,
-            max_length=state["max_length"], return_offsets_mapping=True,
-        )
-        word_ids = [enc.word_ids(batch_index=b) for b in range(len(marked))]
-        offsets = enc.pop("offset_mapping").tolist()
-        enc = {k: v.to(device) for k, v in enc.items()}
-        with torch.inference_mode():
-            out = model(**enc, output_attentions=True)
-        if not out.attentions:
-            raise Model2Error("Model returned no attention weights; eager attention is required for rollout.")
-        probs = torch.softmax(out.logits.float() / state["temperature"], dim=-1).cpu()
+        all_pairs = candidate_pairs(ents)
+        for start in range(0, len(all_pairs), MAX_PAIRS_PER_BATCH):
+            pairs = all_pairs[start:start + MAX_PAIRS_PER_BATCH]
+            marked, maps = [], []
+            for h, t, _ht, _tt in pairs:
+                m, mp = mark_entities(sent.text, (h.start, h.end), (t.start, t.end))
+                marked.append(m)
+                maps.append(mp)
+            enc = tokenizer(
+                marked, return_tensors="pt", padding=True, truncation=True,
+                max_length=state["max_length"], return_offsets_mapping=True,
+            )
+            word_ids = [enc.word_ids(batch_index=b) for b in range(len(marked))]
+            offsets = enc.pop("offset_mapping").tolist()
+            enc = {k: v.to(device) for k, v in enc.items()}
+            with torch.inference_mode():
+                out = model(**enc, output_attentions=True)
+            if not out.attentions:
+                raise Model2Error("Model returned no attention weights; eager attention is required for rollout.")
+            probs = torch.softmax(out.logits.float() / state["temperature"], dim=-1).cpu()
 
-        for i, (h, t, ht, tt) in enumerate(pairs):
-            ids = enc["input_ids"][i].tolist()
-            length = int(enc["attention_mask"][i].sum().item())
-            if len(state["marker_ids"] & set(ids[:length])) < 4:
-                logger.warning("Skipping pair (%s, %s): entity markers truncated at max_length.", h.text, t.text)
-                continue
-            allowed = allowed_labels(ht, tt)
-            p = probs[i]
-            best = max(allowed, key=lambda lab: float(p[label2id[lab]]))
-            if best == "NO_RELATION" and not include_no_relation:
-                continue
-            confidence = float(p[label2id[best]])
-            roll = attention_rollout([layer[i] for layer in out.attentions], length)
-            toks = tokenizer.convert_ids_to_tokens(ids[:length])
-            words = _word_cues(toks, offsets[i][:length], word_ids[i][:length], roll, maps[i], sent, special)
-            for w in words:
-                w["token"] = clean[w["start"]:w["end"]]
-                w["score"] = round(float(w["score"]), 4)
-            ranked = sorted(words, key=lambda w: w["score"], reverse=True)
-            # Punctuation-only words stay in token_attributions but are not offered as cues.
-            cue_words = [w for w in ranked if any(ch.isalnum() for ch in w["token"])]
-            cues = [{"token": w["token"], "score": w["score"]} for w in cue_words[:max(0, top_k)]]
-            results.append({
-                "head": h.text,
-                "relation": best,
-                "tail": t.text,
-                "confidence": round(confidence, 4),
-                "evidence": sent.text,
-                "model": MODEL_NAME,
-                "source": src,
-                "explanation_cues": cues,
-                "input_text": clean,
-                "evidence_span": [sent.start, sent.end],
-                "head_span": [sent.start + h.start, sent.start + h.end],
-                "tail_span": [sent.start + t.start, sent.start + t.end],
-                "head_type": ht, "tail_type": tt,
-                "head_canonical": h.canonical_for(ht), "tail_canonical": t.canonical_for(tt),
-                "allowed_labels": allowed,
-                "probabilities": {id2label[j]: round(float(p[j]), 4) for j in range(len(p))},
-                "explanation_method": EXPLANATION_METHOD,
-                "token_attributions": [
-                    {"token": w["token"], "start": w["start"], "end": w["end"], "score": w["score"]}
-                    for w in words
-                ],
-            })
+            for i, (h, t, ht, tt) in enumerate(pairs):
+                ids = enc["input_ids"][i].tolist()
+                length = int(enc["attention_mask"][i].sum().item())
+                if len(state["marker_ids"] & set(ids[:length])) < 4:
+                    logger.warning("Skipping pair (%s, %s): entity markers truncated at max_length.", h.text, t.text)
+                    continue
+                allowed = allowed_labels(ht, tt)
+                p = probs[i]
+                best = max(allowed, key=lambda lab: float(p[label2id[lab]]))
+                if best == "NO_RELATION" and not include_no_relation:
+                    continue
+                confidence = float(p[label2id[best]])
+                roll = attention_rollout([layer[i] for layer in out.attentions], length)
+                toks = tokenizer.convert_ids_to_tokens(ids[:length])
+                words = _word_cues(toks, offsets[i][:length], word_ids[i][:length], roll, maps[i], sent, special)
+                for w in words:
+                    w["token"] = clean[w["start"]:w["end"]]
+                    w["score"] = round(float(w["score"]), 4)
+                ranked = sorted(words, key=lambda w: w["score"], reverse=True)
+                # Punctuation-only words stay in token_attributions but are not offered as cues.
+                cue_words = [w for w in ranked if any(ch.isalnum() for ch in w["token"])]
+                cues = [{"token": w["token"], "score": w["score"]} for w in cue_words[:max(0, top_k)]]
+                results.append({
+                    "head": h.text,
+                    "relation": best,
+                    "tail": t.text,
+                    "confidence": round(confidence, 4),
+                    "evidence": sent.text,
+                    "model": MODEL_NAME,
+                    "source": src,
+                    "explanation_cues": cues,
+                    "input_text": clean,
+                    "evidence_span": [sent.start, sent.end],
+                    "head_span": [sent.start + h.start, sent.start + h.end],
+                    "tail_span": [sent.start + t.start, sent.start + t.end],
+                    "head_type": ht, "tail_type": tt,
+                    "head_canonical": h.canonical_for(ht), "tail_canonical": t.canonical_for(tt),
+                    "allowed_labels": allowed,
+                    "probabilities": {id2label[j]: round(float(p[j]), 4) for j in range(len(p))},
+                    "explanation_method": EXPLANATION_METHOD,
+                    "token_attributions": [
+                        {"token": w["token"], "start": w["start"], "end": w["end"], "score": w["score"]}
+                        for w in words
+                    ],
+                })
     return results
 
 

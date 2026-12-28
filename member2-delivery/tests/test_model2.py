@@ -232,6 +232,16 @@ def test_temperature_changes_confidence_but_not_the_relation(fixture_weights):
         m2.predict(SAMPLE)
 
 
+def test_batch_size_does_not_change_the_result(fixture_weights, monkeypatch):
+    text = "Haridra, khadira and maricha are useful in kushta, pitta, vata and kapha."
+    whole = m2.predict_detailed(text)
+    assert len(whole) > 3
+    monkeypatch.setattr(m2, "MAX_PAIRS_PER_BATCH", 3)
+    parts = m2.predict_detailed(text)
+    assert [(p["head"], p["relation"], p["tail"]) for p in parts] == [(p["head"], p["relation"], p["tail"]) for p in whole]
+    assert [p["confidence"] for p in parts] == pytest.approx([p["confidence"] for p in whole], abs=1e-3)
+
+
 def test_source_override_is_preserved(fixture_weights):
     ref = "Charak Samhita New Edition, Chikitsa Sthana 7, verse 12 (test reference)"
     out = m2.predict(SAMPLE, source=ref)
