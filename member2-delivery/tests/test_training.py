@@ -18,7 +18,8 @@ sys.path.insert(0, str(ROOT))
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
 import models.model2 as m2  # noqa: E402
-from training.data import cohens_kappa, group_split, split_report, trainable  # noqa: E402
+from training.data import (cohens_kappa, export_review_sheet, group_split, merge_gold,  # noqa: E402
+                           read_review_sheet, split_report, trainable)
 from training.weak_labels import candidates_from_text, weak_label  # noqa: E402
 
 
@@ -101,6 +102,28 @@ def test_test_chapters_can_be_fixed():
 def test_uncertain_records_not_trainable():
     recs = _records() + [{"group": "G9", "weak_relation": None, "gold_relation": None, "label_origin": "uncertain"}]
     assert all(r["label_origin"] != "uncertain" for r in trainable(recs))
+
+
+def _review(tmp_path, label):
+    """Export one candidate, fill in its label as a reviewer would, and read it back."""
+    recs = [c.__dict__ for c in candidates_from_text("Guduchi alleviates pitta.", "u1", "ref", "G1")]
+    sheet = tmp_path / "sheet.csv"
+    assert export_review_sheet(recs, sheet) == 1
+    sheet.write_text(sheet.read_text(encoding="utf-8").replace(",weak_positive,active:alleviates,,",
+                                                               f",weak_positive,active:alleviates,{label},"), encoding="utf-8")
+    return recs, read_review_sheet(sheet)
+
+
+def test_reviewed_label_replaces_the_weak_one(tmp_path):
+    recs, reviewed = _review(tmp_path, "no_relation")
+    (merged,) = merge_gold(recs, reviewed)
+    assert (merged["gold_relation"], merged["label_origin"]) == ("NO_RELATION", "gold")
+
+
+@pytest.mark.parametrize("label,message", [("CURES", "Invalid"), ("TREATS", "not possible between HERB and DOSHA")])
+def test_impossible_reviewed_labels_are_refused(tmp_path, label, message):
+    with pytest.raises(ValueError, match=message):
+        _review(tmp_path, label)
 
 
 def test_cohens_kappa():

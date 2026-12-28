@@ -22,7 +22,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Iterable, Optional, Sequence
 
-from models.model2 import LABELS
+from models.model2 import LABELS, allowed_labels
 
 REVIEW_COLUMNS = [
     "candidate_id", "group", "unit_id", "source_ref", "sentence", "head", "head_type", "tail",
@@ -60,6 +60,10 @@ def read_review_sheet(path: Path | str) -> list[dict]:
         g = (r.get("gold_relation") or "").strip().upper()
         if g and g not in LABELS:
             raise ValueError(f"Invalid gold_relation {g!r} for candidate {r['candidate_id']}")
+        allowed = allowed_labels(r["head_type"], r["tail_type"])
+        if g and g not in allowed:
+            raise ValueError(f"{g} is not possible between {r['head_type']} and {r['tail_type']} "
+                             f"(candidate {r['candidate_id']}). Use one of: {', '.join(allowed)}")
         r["gold_relation"] = g or None
     return rows
 
