@@ -117,7 +117,7 @@ from models.model2 import predict, predict_detailed
 predict("Haridra is useful in Kushta and reduces Kapha.")
 # -> [{"head", "relation", "tail", "confidence", "evidence", "model", "source", "explanation_cues"}, ...]
 ```
-* `confidence`: softmax probability of the returned label after temperature scaling (Guo et al., 2017). Training fits the temperature on the dev chapters. Until those are reviewed, it is calibrated to the **weak labels**, not to the truth. Weights without a stored temperature give raw probabilities.
+* `confidence`: softmax probability of the returned label, shared only among the labels possible for the two entity types, after temperature scaling (Guo et al., 2017). Training fits the temperature on the dev chapters. Until those are reviewed, it is calibrated to the **weak labels**, not to the truth. Weights without a stored temperature give raw probabilities.
 * `evidence`: the exact sentence/clause of the input containing both entities.
 * `source`: description of the training corpus, or the reference passed as `predict(text, source=...)`.
 * `NO_RELATION` pairs are omitted from `predict()`; `predict_detailed(..., include_no_relation=True)` shows them.
@@ -145,8 +145,8 @@ Member 1 notebook (reference only; not modified): adds hand-written "anchor" sen
 * Pairs across sentences are not considered; long lists in one sentence create many candidates.
 * Weak labels encode the rules' blind spots; agreement with them is not accuracy.
 * Translation layer: relations are extracted from a modern English translation, not from the Sanskrit; translation choices affect results.
-* Confidence is only as good as the dev labels it was calibrated on. The first model was under-confident: against weak labels on its test chapters, temperature scaling lowered the calibration error from 0.47 to 0.20.
-* The first model was trained before three data fixes (see §13), so it has to be trained again.
+* Confidence is only as good as the dev labels it was calibrated on. Temperature scaling did not help the current model: against weak labels on the test chapters, the calibration error is 0.05 without it and 0.08 with it.
+* `AGGRAVATES` and `HAS_PROPERTY` have six weak examples each, which is too few to learn from. The current model gets "Excess curds aggravates Pitta" wrong and answers `REDUCES`.
 * Attention rollout limitations as in §6.
 
 ## 12. Ethical and scientific caveats
@@ -159,12 +159,12 @@ Member 1 notebook (reference only; not modified): adds hand-written "anchor" sen
 ## 13. Verification status
 
 Run so far (Python 3.12, CPU):
-* `pytest -q tests/` — 82 passed, 1 skipped (real-weights test) with torch 2.16.0 and transformers 5.27.1. An earlier version of the suite (39 tests) also passed with torch 2.14.1 on transformers 5.19.0 **and** 4.46.3.
+* `pytest -q tests/` — 83 passed, 1 skipped (real-weights test) with torch 2.16.0 and transformers 5.27.1. An earlier version of the suite (39 tests) also passed with torch 2.14.1 on transformers 5.19.0 **and** 4.46.3.
 * Tests cover: import without loading, empty/None/non-string input, missing artifacts, unreadable metadata, refusal of untrained artifacts, wrong label schema, output keys/types, label set, confidence range, evidence and cue alignment to the input, source override, save/reload, entity finder, markers, rollout maths, weak-label rules, chapter split, Cohen's κ and reviewer comparison, evaluation maths, calibration, batching, command line tool, HTML parser (synthetic page), and a 1-epoch train → save → reload → `predict()` run on a tiny random BERT.
 * Notebook: valid nbformat; every code cell parses.
 
 * Corpus: 38 chapters of the live site downloaded and parsed into 2,010 verse units.
-* A first PubMedBERT fine-tuning run on weak labels, on CPU.
+* Two PubMedBERT fine-tuning runs on weak labels, on CPU: one before and one after the data fixes below. The real-weights test passes with the second.
 
 Looking at that first dataset turned up three faults, now fixed:
 
@@ -174,4 +174,15 @@ Looking at that first dataset turned up three faults, now fixed:
 | *Kushtha* in lists of diseases was paired as if it were the herb | 280 candidates | 125, where the context does not settle it |
 | Common spellings (*amalaka*, *bibhitaka*, *sunthi*) were missed, *Curcuma* counted as "cure", and "consumption" of food as a disease | 176 weak positives | 187 |
 
-Not run yet: training on the corrected data, evaluation on hand-checked labels, `shinigamiRaj/IndianVedasOriginal` inspection. No accuracy figures exist yet.
+Both models on the same 188 pairs from eight chapters that neither was trained on:
+
+| Agreement with the **weak labels** | Before the fixes | After |
+|---|---|---|
+| Macro-F1 (95% interval) | 0.57 (0.44 to 0.94) | 0.64 (0.53 to 0.94) |
+| F1 `TREATS` (33 pairs) | 0.76 | 0.80 |
+| F1 `REDUCES` (7 pairs) | 0.60 | 0.80 |
+| F1 `AGGRAVATES` (2 pairs) | 0.00 | 0.00 |
+
+Always answering `NO_RELATION` scores a macro-F1 of 0.22. The intervals overlap a lot, so the improvement is a good sign and not proof. These numbers show agreement with the labelling rules, **not accuracy**.
+
+Not run yet: evaluation on hand-checked labels, `shinigamiRaj/IndianVedasOriginal` inspection. No accuracy figures exist yet.

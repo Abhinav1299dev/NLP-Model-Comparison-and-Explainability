@@ -26,7 +26,7 @@ predict("Haridra is useful in Kushta and reduces Kapha.")
 
 ![Two relations found in one sentence, with word weights and probabilities](docs/screenshots/report.png)
 
-This is real output from the first training run, on sentences written for the example. The model learned from automatic labels, and its confidence is still low. Going through that run's data turned up [three faults](member2-delivery/README.md#13-verification-status), now fixed; it has not been trained again yet.
+This is real output from the second training run, on sentences written for the example. The first run's data turned out to have [three faults](member2-delivery/README.md#13-verification-status), so I fixed them and trained again. The model still learns from automatic labels, and it gets "aggravates" wrong because there are only six examples of it.
 
 ```bash
 cd member2-delivery
@@ -53,8 +53,8 @@ Design decisions, the labelling guideline, the evaluation plan and known limitat
 | Training and evaluation scripts, notebook | Done |
 | Inference API with explanations, HTML report | Done |
 | Reviewer agreement tool (Cohen's κ and a list of disagreements) | Done |
-| Tests (82, including a 1-epoch train → save → reload → predict run on a tiny BERT) | Passing in CI |
-| First training run, on automatic labels | Done; to be repeated on the corrected data. Weights not published |
+| Tests (83, including a 1-epoch train → save → reload → predict run on a tiny BERT) | Passing in CI |
+| Training on automatic labels | Done twice, the second time on corrected data; weights not published |
 | Reported F1 | Pending the hand-checked test set |
 | Shared Gradio app with the other team members' models | Pending integration |
 
