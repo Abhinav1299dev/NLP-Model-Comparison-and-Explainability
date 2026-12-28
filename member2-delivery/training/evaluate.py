@@ -20,7 +20,8 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-from collections import Counter
+import random
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Optional
 
@@ -79,6 +80,7 @@ def evaluate_records(model, tokenizer, records: list[dict], max_length: int, dev
     y_true = [final_label(r) for r in records]
     y_pred = [p[0] for p in preds]
     m = _metrics(y_true, y_pred)
+    m["macro_f1_95_interval"] = macro_f1_interval(y_true, y_pred, [r.get("group", "") for r in records])
     m["majority_baseline_macro_f1"] = majority_baseline(y_true)["macro_f1"]
     m["reference_label_origins"] = dict(Counter(r["label_origin"] for r in records))
     if errors_path:
@@ -106,6 +108,28 @@ def majority_baseline(y_true: list[str]) -> dict:
     """Scores for always answering the most common label. A model has to beat this to be useful."""
     most_common = Counter(y_true).most_common(1)[0][0]
     return {"label": most_common, **_metrics(y_true, [most_common] * len(y_true))}
+
+
+def macro_f1_interval(y_true: list[str], y_pred: list[str], groups: list[str],
+                      samples: int = 1000, seed: int = 42) -> Optional[list[float]]:
+    """95% bootstrap interval for macro-F1, or ``None`` with fewer than two chapters.
+
+    Whole chapters are resampled, not single pairs: pairs from one chapter share
+    sentences and wording, so treating them as independent would look too certain.
+    """
+    by_group: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    for t, p, g in zip(y_true, y_pred, groups):
+        by_group[g].append((t, p))
+    names = sorted(by_group)
+    if len(names) < 2:
+        return None
+    rng = random.Random(seed)
+    scores = []
+    for _ in range(samples):
+        pairs = [pair for g in rng.choices(names, k=len(names)) for pair in by_group[g]]
+        scores.append(_metrics([t for t, _p in pairs], [p for _t, p in pairs])["macro_f1"])
+    scores.sort()
+    return [scores[int(0.025 * samples)], scores[int(0.975 * samples) - 1]]
 
 
 def main() -> None:

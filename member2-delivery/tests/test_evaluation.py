@@ -17,3 +17,17 @@ def test_majority_baseline_shows_why_accuracy_is_not_enough():
     assert res["accuracy"] == 0.9
     assert res["per_label"]["TREATS"]["f1"] == 0.0
     assert res["macro_f1"] < 0.5
+
+
+def test_interval_contains_the_score_and_is_repeatable():
+    y_true = ["TREATS", "NO_RELATION", "TREATS", "NO_RELATION"] * 5
+    y_pred = ["TREATS", "NO_RELATION", "NO_RELATION", "NO_RELATION"] * 5
+    y_pred[-2] = "TREATS"
+    groups = [f"G{i // 4}" for i in range(20)]
+    low, high = evaluate.macro_f1_interval(y_true, y_pred, groups, samples=200)
+    assert low <= evaluate._metrics(y_true, y_pred)["macro_f1"] <= high
+    assert [low, high] == evaluate.macro_f1_interval(y_true, y_pred, groups, samples=200)
+
+
+def test_no_interval_from_a_single_chapter():
+    assert evaluate.macro_f1_interval(["TREATS"] * 3, ["TREATS"] * 3, ["G0"] * 3) is None
