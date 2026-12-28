@@ -222,14 +222,19 @@ def test_temperature_changes_confidence_but_not_the_relation(fixture_weights):
     m2.reset()
     after = m2.predict(SAMPLE)
     assert [r["relation"] for r in after] == [r["relation"] for r in before]
-    # TREATS is the fixture's top label.  A runner-up, chosen because TREATS is impossible for the pair, may rise.
-    treats = [(a["confidence"], b["confidence"]) for a, b in zip(after, before) if a["relation"] == "TREATS"]
-    assert treats and all(a < b for a, b in treats)
+    assert all(a["confidence"] < b["confidence"] for a, b in zip(after, before))
 
     meta_path.write_text(json.dumps({**json.loads(meta_path.read_text()), "temperature": 0}))
     m2.reset()
     with pytest.raises(m2.Model2NotAvailableError, match="temperature"):
         m2.predict(SAMPLE)
+
+
+def test_possible_labels_share_all_the_probability(fixture_weights):
+    for item in m2.predict_detailed(SAMPLE, include_no_relation=True):
+        p = item["probabilities"]
+        assert sum(p[label] for label in item["allowed_labels"]) == pytest.approx(1.0, abs=1e-3)
+        assert all(p[label] == 0 for label in p if label not in item["allowed_labels"])
 
 
 def test_batch_size_does_not_change_the_result(fixture_weights, monkeypatch):

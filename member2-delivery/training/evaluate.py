@@ -24,7 +24,7 @@ import random
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from models.model2 import LABELS, allowed_labels, mark_entities
+from models.model2 import LABELS, allowed_labels, mark_entities, mask_impossible
 from training.data import final_label, read_jsonl
 
 
@@ -66,10 +66,11 @@ def classify(model, tokenizer, records: list[dict], max_length: int, device, bat
 
 
 def logits(model, tokenizer, records: list[dict], max_length: int, device, batch_size: int = 32):
-    """Raw classifier scores, one row per record."""
+    """Classifier scores, one row per record, with ``-inf`` for labels its entity types rule out."""
     import torch
 
     model.eval()
+    label2id = {v: int(k) for k, v in model.config.id2label.items()}
     rows = []
     for i in range(0, len(records), batch_size):
         chunk = records[i:i + batch_size]
@@ -78,7 +79,7 @@ def logits(model, tokenizer, records: list[dict], max_length: int, device, batch
         enc = tokenizer(texts, truncation=True, max_length=max_length, padding=True, return_tensors="pt").to(device)
         with torch.inference_mode():
             rows.append(model(**enc).logits.float().cpu())
-    return torch.cat(rows)
+    return mask_impossible(torch.cat(rows), [(r["head_type"], r["tail_type"]) for r in records], label2id)
 
 
 def fit_temperature(scores, targets) -> float:

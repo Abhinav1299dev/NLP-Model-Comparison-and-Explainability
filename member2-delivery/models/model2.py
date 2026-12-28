@@ -375,6 +375,20 @@ def allowed_labels(head_type: str, tail_type: str) -> list[str]:
     return out
 
 
+def mask_impossible(scores: Any, type_pairs: Iterable[tuple[str, str]], label2id: dict[str, int]) -> Any:
+    """Copy of the classifier scores with labels that do not fit the entity types set to ``-inf``.
+
+    After softmax the possible labels then share all of the probability.  Without
+    this, a right answer could look unlikely only because an impossible label
+    scored well too.
+    """
+    out = scores.clone()
+    for row, (head_type, tail_type) in enumerate(type_pairs):
+        allowed = allowed_labels(head_type, tail_type)
+        out[row, [i for label, i in label2id.items() if label not in allowed]] = float("-inf")
+    return out
+
+
 def mark_entities(text: str, head: tuple[int, int], tail: tuple[int, int]) -> tuple[str, list[int | None]]:
     """Insert ``[E1] … [/E1]`` / ``[E2] … [/E2]`` markers.
 
@@ -634,7 +648,8 @@ def predict_detailed(
                 out = model(**enc, output_attentions=True)
             if not out.attentions:
                 raise Model2Error("Model returned no attention weights; eager attention is required for rollout.")
-            probs = torch.softmax(out.logits.float() / state["temperature"], dim=-1).cpu()
+            scores = mask_impossible(out.logits.float(), [(ht, tt) for _h, _t, ht, tt in pairs], label2id)
+            probs = torch.softmax(scores / state["temperature"], dim=-1).cpu()
 
             for i, (h, t, ht, tt) in enumerate(pairs):
                 ids = enc["input_ids"][i].tolist()
@@ -691,7 +706,8 @@ def predict(text: str, source: str | None = None) -> list[dict]:
     Empty/whitespace/``None`` input returns ``[]``; non-string input raises
     ``TypeError``; missing artifacts raise :class:`Model2NotAvailableError`.
 
-    ``confidence`` is the softmax probability of the returned label after the
+    ``confidence`` is the softmax probability of the returned label, among the
+    labels possible for the two entity types, after the
     temperature in the metadata is applied (1.0, no change, if there is none).
     Training fits it on the dev chapters, whose labels are weak unless reviewed.
     ``source`` optionally attaches a corpus reference (e.g. a verse id) to every

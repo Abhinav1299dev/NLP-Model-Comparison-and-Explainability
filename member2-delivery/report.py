@@ -71,7 +71,7 @@ def render(results: Iterable[tuple[str, list[dict]]]) -> str:
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         f"<title>Relations found</title><style>{STYLE}</style><main><h1>Relations found</h1>"
         '<p class="note">Darker words had more weight in the attention rollout. Underlined words are the pair. '
-        "Only labels that are possible for the two types are listed, so they may not add up to 100%.</p>"
+        "Only labels that are possible for the two types are listed.</p>"
         f"{sections}</main></html>")
 
 
