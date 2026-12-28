@@ -34,7 +34,7 @@ member2-delivery/
 
 ## 2. Model
 
-* Checkpoint: `microsoft/BiomedNLP-PubMedBERT-base-uncased-abstract-fulltext` — BERT-base (uncased, own biomedical WordPiece vocabulary), pretrained from scratch on PubMed abstracts and PubMed Central full text (Gu et al., 2020, arXiv:2007.15779). MIT licence. Upstream it has been renamed *BiomedBERT* (`microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext`); the old id still resolves with transformers ≥ 4.22. Information taken from the model card; the download itself has not been tested yet.
+* Checkpoint: `microsoft/BiomedNLP-PubMedBERT-base-uncased-abstract-fulltext` — BERT-base (uncased, own biomedical WordPiece vocabulary), pretrained from scratch on PubMed abstracts and PubMed Central full text (Gu et al., 2020, arXiv:2007.15779). MIT licence. Upstream it has been renamed *BiomedBERT* (`microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext`); the old id still resolves with transformers ≥ 4.22. Information taken from the model card.
 * Language: **English**. It does not understand Sanskrit or Devanagari, so only English translations are used. Romanised Sanskrit terms (e.g. *haridra*) are split into several word pieces; the notebook (§2) prints this fragmentation.
 * Fine-tuning is required: the released checkpoint is a masked-LM; the classification head is new.
 * Size ≈ 110 M parameters (≈ 420 MB fp32). CPU inference is feasible (≈ 0.1–0.5 s per sentence, estimate); training needs a GPU for reasonable time.
@@ -51,12 +51,12 @@ Both sources are distinct from Member 1's corpus.
 ## 4. Pipeline
 
 1. **Corpus** (`training/corpus_charaka.py`): discover chapter pages from the sthana index pages, verify the in-page header "<Sthana> Sthana Chapter n", cache HTML, extract English verse units with provenance.
-2. **Entities** (`models/model2.py`): typed gazetteer — HERB, FORMULATION, DIET, DISEASE, DOSHA, PROPERTY; case-insensitive, word-boundary, longest match. **Rule-based; not a learned NER.** Ambiguous strings keep several types (e.g. *kushtha*: disease or the herb *Saussurea*).
+2. **Entities** (`models/model2.py`): typed gazetteer — HERB, FORMULATION, DIET, DISEASE, DOSHA, PROPERTY; case-insensitive, word-boundary, longest match. **Rule-based; not a learned NER.** *Kushtha* is both a disease and the herb *Saussurea*; nearby words decide ("types of kushtha", "paste of kushtha", its neighbours in a list), and it keeps both types when they do not.
 3. **Pair generation:** only same-sentence pairs whose types fit a relation signature.
 4. **Weak labels** (`training/weak_labels.py`): see §5.
 5. **Classifier:** `[E1] head [/E1]` / `[E2] tail [/E2]` markers added as special tokens; `BertForSequenceClassification` on `[CLS]`; at inference the argmax is taken only over labels allowed for the pair's types (plus `NO_RELATION`).
 6. **Training** (`training/train.py`): chapter-level train/dev/test split, class-weighted CE, AdamW (lr 2e-5, wd 0.01), linear warm-up 10 %, ≤ 5 epochs with early stopping on dev macro-F1, seed 42, max length 256.
-7. **Evaluation** (`training/evaluate.py`): per-label P/R/F1, macro-F1, confusion matrix, error CSV; rule baseline on gold data.
+7. **Evaluation** (`training/evaluate.py`): per-label P/R/F1, macro-F1 with a 95% interval (bootstrap over whole chapters), majority-label baseline, calibration error, confusion matrix, error CSV; rule baseline on gold data.
 8. **Inference/explanations** (`models/model2.py`).
 
 ### Relation labels
@@ -76,7 +76,8 @@ Schema gap (for the team): Nidana Sthana is mostly **etiology** ("X causes kusht
 * All automatically produced labels are **weak**. `label_origin` is kept on every example: `weak_positive`, `weak_negative`, `uncertain` (excluded), `gold` (reviewed).
 * Negatives are not "every pair without a keyword": `weak_negative` is assigned only when the sentence contains no relational and no causal language at all; all other undecided pairs are `uncertain` and go to review.
 * Leakage: splits are by chapter; the split report (stored in `member2_metadata.json`) asserts zero chapter overlap and lists labels missing from the test split.
-* Review workflow: `data/annotation/review_sheet.csv` → two reviewers → Cohen's κ (`training.data.cohens_kappa`) → adjudicated `reviewed.csv` → gold test set. Recommended: ≥ 200 gold pairs from held-out chapters, covering every label.
+* Review workflow: `data/annotation/review_sheet.csv` → two reviewers → `python -m training.agreement a.csv b.csv` (Cohen's κ, overall and per label, and a sheet of the disagreements) → adjudicated `reviewed.csv` → gold test set. Labels that are impossible for the two entity types are refused. Recommended: ≥ 200 gold pairs from held-out chapters, covering every label.
+* Once a test set has been reviewed, fix its chapters with `train --test-chapters`. The automatic choice depends on the number of candidates per chapter, so a rule change can move a reviewed chapter into training.
 * `HAS_PROPERTY` statements are rare in Nidana/Chikitsa Sthana (they are mostly in Sutra Sthana). Expect few or no examples; report per-label support and do not interpret F1 for labels with tiny support.
 * Training aborts with fewer than 50 trainable examples rather than producing a meaningless model.
 
@@ -91,6 +92,7 @@ What it is not: rollout is **class-agnostic** (the same map for every label of o
 ```bash
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+ruff check .
 pytest -q tests/                                       # ~10 s, no download needed
 ```
 
@@ -102,7 +104,7 @@ python -m training.corpus_charaka --out data/processed/charaka_units.jsonl
 python -m training.build_dataset                                      # candidates + review sheet
 # (manual review -> data/annotation/reviewed.csv, then rerun build_dataset --reviewed ... )
 python -m training.train --data data/processed/candidates.jsonl --out weights/model2 \
-       [--gold-test data/annotation/gold_test.jsonl]
+       [--gold-test data/annotation/gold_test.jsonl] [--test-chapters Chikitsa:07 Chikitsa:08 ...]
 python -m training.evaluate --weights weights/model2 --data data/annotation/gold_test.jsonl
 MODEL2_TEST_REAL_WEIGHTS=1 pytest -q tests/
 ```
@@ -115,10 +117,11 @@ from models.model2 import predict, predict_detailed
 predict("Haridra is useful in Kushta and reduces Kapha.")
 # -> [{"head", "relation", "tail", "confidence", "evidence", "model", "source", "explanation_cues"}, ...]
 ```
-* `confidence`: raw softmax probability of the returned label — **not calibrated**.
+* `confidence`: softmax probability of the returned label after temperature scaling (Guo et al., 2017). Training fits the temperature on the dev chapters. Until those are reviewed, it is calibrated to the **weak labels**, not to the truth. Weights without a stored temperature give raw probabilities.
 * `evidence`: the exact sentence/clause of the input containing both entities.
 * `source`: description of the training corpus, or the reference passed as `predict(text, source=...)`.
 * `NO_RELATION` pairs are omitted from `predict()`; `predict_detailed(..., include_no_relation=True)` shows them.
+* `python extract.py "<text>"` prints `predict()` as JSON lines; it also takes `--file` or standard input, and `--min-confidence`.
 * `python report.py "<sentence>" --out report.html` writes the `predict_detailed()` result to a page.
 
 ## 10. Audit of the original notebooks
@@ -138,11 +141,12 @@ Member 1 notebook (reference only; not modified): adds hand-written "anchor" sen
 
 ## 11. Limitations
 
-* Gazetteer NER: misses unlisted names and spelling variants; some forms are ambiguous in context (*bala* = herb or "strength", *guru* = "heavy" or "teacher", *amla* = sour or amalaki). Recall of the whole system is bounded by the lexicon.
+* Gazetteer NER: misses unlisted names and rarer spellings; some forms are ambiguous in context (*bala* = herb or "strength", *guru* = "heavy" or "teacher", *amla* = sour or amalaki). Recall of the whole system is bounded by the lexicon.
 * Pairs across sentences are not considered; long lists in one sentence create many candidates.
 * Weak labels encode the rules' blind spots; agreement with them is not accuracy.
 * Translation layer: relations are extracted from a modern English translation, not from the Sanskrit; translation choices affect results.
-* Confidence is uncalibrated; small data makes it over-confident.
+* Confidence is only as good as the dev labels it was calibrated on. The first model was under-confident: against weak labels on its test chapters, temperature scaling lowered the calibration error from 0.47 to 0.20.
+* The first model was trained before three data fixes (see §13), so it has to be trained again.
 * Attention rollout limitations as in §6.
 
 ## 12. Ethical and scientific caveats
@@ -155,8 +159,19 @@ Member 1 notebook (reference only; not modified): adds hand-written "anchor" sen
 ## 13. Verification status
 
 Run so far (Python 3.12, CPU):
-* `pytest -q tests/` — 46 passed, 1 skipped (real-weights test) with torch 2.16.0 and transformers 5.27.1. An earlier version of the suite (39 tests) also passed with torch 2.14.1 on transformers 5.19.0 **and** 4.46.3.
-* Tests cover: import without loading, empty/None/non-string input, missing artifacts, unreadable metadata, refusal of untrained artifacts, wrong label schema, output keys/types, label set, confidence range, evidence and cue alignment to the input, source override, save/reload, entity finder, markers, rollout maths, weak-label rules, chapter split, Cohen's κ, HTML parser (synthetic page), and a 1-epoch train → save → reload → `predict()` run on a tiny random BERT.
+* `pytest -q tests/` — 82 passed, 1 skipped (real-weights test) with torch 2.16.0 and transformers 5.27.1. An earlier version of the suite (39 tests) also passed with torch 2.14.1 on transformers 5.19.0 **and** 4.46.3.
+* Tests cover: import without loading, empty/None/non-string input, missing artifacts, unreadable metadata, refusal of untrained artifacts, wrong label schema, output keys/types, label set, confidence range, evidence and cue alignment to the input, source override, save/reload, entity finder, markers, rollout maths, weak-label rules, chapter split, Cohen's κ and reviewer comparison, evaluation maths, calibration, batching, command line tool, HTML parser (synthetic page), and a 1-epoch train → save → reload → `predict()` run on a tiny random BERT.
 * Notebook: valid nbformat; every code cell parses.
 
-Not run yet: download of PubMedBERT, corpus download/parsing of the live site, `shinigamiRaj/IndianVedasOriginal` inspection, real fine-tuning, any real evaluation. No accuracy figures exist yet.
+* Corpus: 38 chapters of the live site downloaded and parsed into 2,010 verse units.
+* A first PubMedBERT fine-tuning run on weak labels, on CPU.
+
+Looking at that first dataset turned up three faults, now fixed:
+
+| Fault | Effect | After the fix |
+|---|---|---|
+| Transliterated half verses, which end in a single `\|`, were kept as English | in 942 of 2,011 verse units | in none of 2,010 |
+| *Kushtha* in lists of diseases was paired as if it were the herb | 280 candidates | 125, where the context does not settle it |
+| Common spellings (*amalaka*, *bibhitaka*, *sunthi*) were missed, *Curcuma* counted as "cure", and "consumption" of food as a disease | 176 weak positives | 187 |
+
+Not run yet: training on the corrected data, evaluation on hand-checked labels, `shinigamiRaj/IndianVedasOriginal` inspection. No accuracy figures exist yet.

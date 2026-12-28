@@ -26,11 +26,12 @@ predict("Haridra is useful in Kushta and reduces Kapha.")
 
 ![Two relations found in one sentence, with word weights and probabilities](docs/screenshots/report.png)
 
-This is real output from the first training run, on sentences written for the example. The model learned from automatic labels, and its confidence is still low.
+This is real output from the first training run, on sentences written for the example. The model learned from automatic labels, and its confidence is still low. Going through that run's data turned up [three faults](member2-delivery/README.md#13-verification-status), now fixed; it has not been trained again yet.
 
 ```bash
 cd member2-delivery
-python report.py "Guduchi cures Jwara and pacifies Pitta."     # needs trained weights
+python report.py "Guduchi cures Jwara and pacifies Pitta."     # the page above; needs trained weights
+python extract.py --file notes.txt > relations.jsonl            # the same relations as JSON lines
 ```
 
 | Stage | Approach |
@@ -38,7 +39,8 @@ python report.py "Guduchi cures Jwara and pacifies Pitta."     # needs trained w
 | Corpus | Charaka Samhita (Nidana and Chikitsa Sthana), English translation with verse references and provenance |
 | Entities | Typed gazetteer with longest-match, word-boundary rules (6 entity types) |
 | Labels | Rule-based weak labelling, then manual review; chapter-level train/dev/test split to avoid leakage |
-| Model | PubMedBERT fine-tuned with `[E1]`/`[E2]` entity markers; predictions restricted to labels valid for the entity types |
+| Model | PubMedBERT fine-tuned with `[E1]`/`[E2]` entity markers; predictions restricted to labels valid for the entity types; confidence calibrated with temperature scaling |
+| Evaluation | Per-label and macro-F1 with a bootstrap interval over chapters, against a majority-label and a rule baseline |
 | Explanation | Attention rollout (Abnar & Zuidema, 2020) mapped back to words, plus the exact evidence sentence with character offsets |
 
 Design decisions, the labelling guideline, the evaluation plan and known limitations are in the [module README](member2-delivery/README.md).
@@ -50,8 +52,9 @@ Design decisions, the labelling guideline, the evaluation plan and known limitat
 | Corpus loader, entity finder, weak labels, splits | Done |
 | Training and evaluation scripts, notebook | Done |
 | Inference API with explanations, HTML report | Done |
-| Tests (46, including a 1-epoch train → save → reload → predict run on a tiny BERT) | Passing in CI |
-| First training run, on automatic labels | Done; weights not published |
+| Reviewer agreement tool (Cohen's κ and a list of disagreements) | Done |
+| Tests (82, including a 1-epoch train → save → reload → predict run on a tiny BERT) | Passing in CI |
+| First training run, on automatic labels | Done; to be repeated on the corrected data. Weights not published |
 | Reported F1 | Pending the hand-checked test set |
 | Shared Gradio app with the other team members' models | Pending integration |
 
@@ -65,6 +68,7 @@ python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
 python -m pytest -q
+ruff check .
 ```
 
 ## Data licence

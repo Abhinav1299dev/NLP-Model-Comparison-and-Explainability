@@ -77,8 +77,8 @@ for r in predict("Haridra is useful in Kushta and reduces Kapha."):
     assert 0.0 <= r["confidence"] <= 1.0
 ```
 
-Each item has exactly: `head`, `relation`, `tail`, `confidence` (uncalibrated
-softmax probability), `evidence` (exact sentence of the input), `model`
+Each item has exactly: `head`, `relation`, `tail`, `confidence` (calibrated
+softmax probability, see the README), `evidence` (exact sentence of the input), `model`
 (`"PubMedBERT (Member 2)"`), `source`, `explanation_cues`
 (`[{"token": <word from input>, "score": <rollout share 0–1>}]`, top 5).
 
@@ -116,7 +116,7 @@ Heatmap: `model2.predict_detailed(text)[i]["token_attributions"]` gives
 ready for `gr.HighlightedText` (map each word span to its score).
 
 Wording for the UI: label the cues "attention rollout (indicative, not causal)"
-and confidence "model probability (uncalibrated)".
+and confidence "model probability".
 
 ## 7. Troubleshooting
 
