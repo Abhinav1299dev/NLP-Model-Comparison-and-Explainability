@@ -74,7 +74,8 @@ def encode(records: list[dict], tokenizer, max_length: int):
     return {k: v[sel] for k, v in enc.items()}, torch.tensor(labels, dtype=torch.long)[sel]
 
 
-def train(data_path: str, out_dir: str, cfg: TrainConfig, gold_test: Optional[str] = None) -> dict:
+def train(data_path: str, out_dir: str, cfg: TrainConfig, gold_test: Optional[str] = None,
+          test_chapters: Optional[list[str]] = None) -> dict:
     import numpy as np
     import torch
     from torch.utils.data import DataLoader, TensorDataset
@@ -87,7 +88,7 @@ def train(data_path: str, out_dir: str, cfg: TrainConfig, gold_test: Optional[st
     if len(records) < cfg.min_examples:
         raise SystemExit(f"Only {len(records)} trainable examples (< {cfg.min_examples}). "
                          "Collect/review more data instead of training on a toy set.")
-    split = group_split(records, cfg.test_frac, cfg.dev_frac, cfg.seed)
+    split = group_split(records, cfg.test_frac, cfg.dev_frac, cfg.seed, test_chapters)
     report = split_report(split)
     assert not report["group_overlap"], "chapter leakage between splits"
     logger.info("Split: %s", {k: v["examples"] for k, v in report.items() if isinstance(v, dict)})
@@ -185,6 +186,8 @@ def main() -> None:
     ap.add_argument("--data", default="data/processed/candidates.jsonl")
     ap.add_argument("--out", default="weights/model2")
     ap.add_argument("--gold-test", default=None, help="JSONL with gold_relation for final evaluation")
+    ap.add_argument("--test-chapters", nargs="+", default=None, metavar="STHANA:NN",
+                    help="hold out exactly these chapters, e.g. Chikitsa:07 (default: chosen by seed)")
     ap.add_argument("--epochs", type=int, default=TrainConfig.epochs)
     ap.add_argument("--batch-size", type=int, default=TrainConfig.batch_size)
     ap.add_argument("--lr", type=float, default=TrainConfig.lr)
@@ -192,7 +195,7 @@ def main() -> None:
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     cfg = TrainConfig(epochs=args.epochs, batch_size=args.batch_size, lr=args.lr, seed=args.seed)
-    meta = train(args.data, args.out, cfg, args.gold_test)
+    meta = train(args.data, args.out, cfg, args.gold_test, args.test_chapters)
     print(json.dumps(meta["evaluation"], indent=2))
 
 

@@ -90,6 +90,14 @@ def test_group_split_has_no_leakage():
     assert sum(v["examples"] for k, v in rep.items() if isinstance(v, dict)) == 36
 
 
+def test_test_chapters_can_be_fixed():
+    split = group_split(_records(), 0.2, 0.1, seed=1, test_groups=["G0", "G4"])
+    assert {r["group"] for r in split["test"]} == {"G0", "G4"}
+    assert split["dev"] and split["train"] and not split_report(split)["group_overlap"]
+    with pytest.raises(ValueError, match="G99"):
+        group_split(_records(), test_groups=["G99"])
+
+
 def test_uncertain_records_not_trainable():
     recs = _records() + [{"group": "G9", "weak_relation": None, "gold_relation": None, "label_origin": "uncertain"}]
     assert all(r["label_origin"] != "uncertain" for r in trainable(recs))

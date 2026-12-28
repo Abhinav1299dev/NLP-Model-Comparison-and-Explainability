@@ -88,13 +88,18 @@ def trainable(records: Iterable[dict]) -> list[dict]:
 
 
 def group_split(records: list[dict], test_frac: float = 0.2, dev_frac: float = 0.1,
-                seed: int = 42) -> dict[str, list[dict]]:
+                seed: int = 42, test_groups: Optional[Sequence[str]] = None) -> dict[str, list[dict]]:
     """Split by chapter group so no chapter appears in two splits.
 
     Groups are shuffled with ``seed`` and greedily assigned to test, then dev,
     until the target fraction of examples is reached.  If every positive label
     cannot be represented in test, the caller is warned through
     ``split_report``.
+
+    ``test_groups`` fixes the test chapters by name.  Use it once a test set has
+    been reviewed by hand: the automatic choice depends on how many candidates
+    each chapter has, so a change to the rules could move a reviewed chapter
+    into training.
     """
     by_group: dict[str, list[dict]] = defaultdict(list)
     for r in records:
@@ -103,8 +108,12 @@ def group_split(records: list[dict], test_frac: float = 0.2, dev_frac: float = 0
     random.Random(seed).shuffle(groups)
     n = len(records)
     split = {"train": [], "dev": [], "test": []}
+    if test_groups is not None:
+        unknown = sorted(set(test_groups) - set(groups))
+        if unknown or not test_groups:
+            raise ValueError(f"Unknown test chapters: {unknown}. Available: {sorted(groups)}")
     for g in groups:
-        if len(split["test"]) < test_frac * n:
+        if g in test_groups if test_groups is not None else len(split["test"]) < test_frac * n:
             split["test"].extend(by_group[g])
         elif len(split["dev"]) < dev_frac * n:
             split["dev"].extend(by_group[g])
