@@ -14,7 +14,8 @@ What is extracted
     Only the English translation paragraphs inside the section
     "Sanskrit Text, Transliteration and English Translation" of each chapter of
     Nidana Sthana and Chikitsa Sthana.  Devanagari lines and transliteration
-    lines (which end in ``||n||``) are skipped.  Editorial commentary sections
+    lines are skipped.  Most of those end in ``||n||``, but half verses have a
+    paragraph of their own that ends in a single ``|`` and is plain ASCII.  Editorial commentary sections
     ("Tattva Vimarsha", "Vidhi Vimarsha", ...) are excluded because they are
     modern commentary, not translation of the Charaka text.
 
@@ -50,7 +51,10 @@ TRANSLATION_HEADING = re.compile(r"sanskrit text.*english translation", re.I)
 CHAPTER_HEADER = re.compile(r"\b(Nidana|Chikitsa)\s+Sthana\s+Chapter\s+(\d+)\b", re.I)
 VERSE_REF_END = re.compile(r"\[(\d+(?:\s*[-–]\s*\d+)?(?:\s*,\s*\d+)*)\]\s*$")
 DEVANAGARI = re.compile(r"[\u0900-\u097F]")
-TRANSLIT_VERSE = re.compile(r"\|\|\s*\d+")
+# "||12||", "|12|", or a danda at the end of the line.
+TRANSLIT_VERSE = re.compile(r"\|\|\s*\d+|\|\s*\d+\s*\||\|\s*$")
+# ITRANS spelling has capitals or "~" inside words ("kuShThAni", "pa~jca"); English does not.
+ITRANS_WORD = re.compile(r"[a-z~]*(?:[a-z][A-Z]|~)[A-Za-z~]*")
 USER_AGENT = "member2-ayurveda-re/1.0 (academic NLP coursework; contact: team lead)"
 
 
@@ -131,6 +135,9 @@ def _infobox(root) -> dict[str, str]:
 
 def _is_english(text: str) -> bool:
     if not text or DEVANAGARI.search(text) or TRANSLIT_VERSE.search(text):
+        return False
+    words = re.findall(r"[A-Za-z~]+", text)
+    if sum(bool(ITRANS_WORD.fullmatch(w)) for w in words) > 0.25 * len(words):
         return False
     letters = [c for c in text if c.isalpha()]
     if not letters:

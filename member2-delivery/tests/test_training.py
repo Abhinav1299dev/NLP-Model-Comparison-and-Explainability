@@ -131,6 +131,20 @@ def test_charaka_parser_on_synthetic_html():
     assert "Nidana Sthana 9" in units[0].source_ref and "CC BY-NC-SA" in units[0].source_ref
 
 
+@pytest.mark.parametrize("text,english", [
+    ("shItaM laghu ca madhuraM pittaghnaM kapharogajit|", False),        # half verse
+    ("iti parIkShAdhyAyaH prathamaH", False),                            # chapter colophon, no danda
+    ("sa~gkhyA tAvadyathA|12|", False),
+    ("Guduchi alleviates pitta and is given with milk.", True),
+    ("McDonald and others give 5 mL of the decoction daily.", True),
+])
+def test_transliterated_lines_are_not_english(text, english):
+    pytest.importorskip("bs4")
+    from training.corpus_charaka import _is_english
+
+    assert _is_english(text) is english
+
+
 def test_end_to_end_tiny_training_save_and_reload(tmp_path, monkeypatch):
     pytest.importorskip("torch")
     from transformers import BertConfig, BertForMaskedLM
