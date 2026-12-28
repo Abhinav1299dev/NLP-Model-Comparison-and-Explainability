@@ -277,12 +277,48 @@ def _build_patterns() -> list[tuple[re.Pattern[str], str, str, str]]:
 _PATTERNS = _build_patterns()
 
 
+# "Kushtha" is a group of skin diseases and also the herb Saussurea.  These cues decide.
+_DISEASE_BEFORE = re.compile(
+    r"\b(?:(?:types?|kinds?|patients?|cases?|cure|treatment|management)\s+of|cures?|treats?|suffering\s+from|useful\s+in)\s+$",
+    re.IGNORECASE)
+_DISEASE_AFTER = re.compile(r"^\s*\([^)]*\b(?:skin|diseases?|leprosy)\b", re.IGNORECASE)
+_HERB_BEFORE = re.compile(r"\b(?:paste|powder|roots?|decoction|oil)\s+of\s+$", re.IGNORECASE)
+_MAX_LIST_GAP = 40  # characters between two items of the same list
+
+
+def _reading(text: str, entities: list[Entity], i: int) -> Optional[str]:
+    """``"HERB"`` or ``"DISEASE"`` when the context settles an ambiguous mention, else ``None``."""
+    ent = entities[i]
+    before, after = text[:ent.start], text[ent.end:]
+    if _DISEASE_AFTER.search(after) or _DISEASE_BEFORE.search(before):
+        return "DISEASE"
+    if _HERB_BEFORE.search(before):
+        return "HERB"
+    found = set()
+    for other, gap in ((entities[i - 1] if i else None, lambda o: text[o.end:ent.start]),
+                       (entities[i + 1] if i + 1 < len(entities) else None, lambda o: text[ent.end:o.start])):
+        if other is None or other.types not in (("HERB",), ("DISEASE",)):
+            continue
+        between = gap(other)
+        if len(between) <= _MAX_LIST_GAP and ("," in between or between.strip().lower() in {"and", "or"}):
+            found.add(other.types[0])
+    return found.pop() if len(found) == 1 else None
+
+
+def _resolve(text: str, entities: list[Entity]) -> list[Entity]:
+    out = []
+    for i, ent in enumerate(entities):
+        reading = _reading(text, entities, i) if {"HERB", "DISEASE"} <= set(ent.types) else None
+        out.append(Entity(ent.text, ent.start, ent.end, (reading,), {reading: ent.canonical[reading]}) if reading else ent)
+    return out
+
+
 def find_entities(text: str) -> list[Entity]:
     """Return non-overlapping gazetteer mentions (longest match wins).
 
     A span matched by forms of several types (e.g. "kushtha" = disease or the
-    herb Saussurea) keeps all of those types; pair generation then decides which
-    typed reading can participate in which relation.
+    herb Saussurea) keeps all of those types unless the words around it settle the
+    reading; pair generation then decides which one can take part in a relation.
     """
     hits: dict[tuple[int, int], dict[str, str]] = {}
     for pat, _form, etype, canonical in _PATTERNS:
@@ -297,7 +333,7 @@ def find_entities(text: str) -> list[Entity]:
         canon = hits[(s, e)]
         types = tuple(t for t in _ENTITY_TYPES if t in canon)
         ents.append(Entity(text[s:e], s, e, types, dict(canon)))
-    return ents
+    return _resolve(text, ents)
 
 
 def candidate_pairs(entities: Iterable[Entity]) -> list[tuple[Entity, Entity, str, str]]:

@@ -239,8 +239,20 @@ def test_entity_finder_longest_match_and_ambiguity():
     texts = [e.text for e in ents]
     assert "ushna virya" in texts and "ushna" not in texts
     assert "dry ginger" in texts and "ginger" not in texts
-    kushtha = next(e for e in ents if e.text == "kushtha")
+    (kushtha,) = m2.find_entities("Kushtha is named in this verse.")
     assert {"HERB", "DISEASE"} <= set(kushtha.types)
+
+
+@pytest.mark.parametrize("text,reading", [
+    ("There are seven types of kushtha.", "DISEASE"),
+    ("It relieves kushtha (obstinate skin diseases).", "DISEASE"),
+    ("It is given for pandu, kushtha, jwara and gulma.", "DISEASE"),
+    ("Apply a paste of kushtha.", "HERB"),
+    ("Take haridra, kushtha and musta.", "HERB"),
+])
+def test_context_decides_between_the_disease_and_the_herb(text, reading):
+    kushtha = next(e for e in m2.find_entities(text) if e.text == "kushtha")
+    assert kushtha.types == (reading,)
 
 
 def test_consumption_of_food_is_not_a_disease():
