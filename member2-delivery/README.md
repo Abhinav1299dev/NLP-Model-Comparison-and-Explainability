@@ -11,10 +11,10 @@ with attention-rollout explanations, packaged for the team's shared Gradio app.
 | Exports | `models/model1.py`, `weights/model1/` | `models/model2.py`, `weights/model2/` |
 
 > **Status.** Code, notebook, tests and documentation are complete.
-> **No trained weights are included yet**: training needs a GPU and network access
-> to the Hugging Face Hub and the corpus site, and has not been run. `weights/model2/`
-> is produced by running the notebook/scripts (≈ 1–2 h on a Colab T4 GPU — estimate,
-> not measured). Until then `predict()` raises `Model2NotAvailableError`.
+> A first training run on the automatic labels has been done. **The weights are not included**, and
+> scores will be reported once the test set has been checked by hand. `weights/model2/` is produced by
+> running the notebook or scripts, which need network access to the Hugging Face Hub and the corpus site
+> and are much faster on a GPU. Without weights `predict()` raises `Model2NotAvailableError`.
 
 ## 1. Layout
 
@@ -23,6 +23,7 @@ member2-delivery/
 ├── models/model2.py           # production inference module (team contract)
 ├── weights/model2/            # trained artifacts (not in git)
 ├── training/                  # corpus loader, weak labels, splits, training, evaluation
+├── report.py                  # writes predictions and word weights to an HTML page
 ├── notebooks/member2.ipynb    # experiment notebook (calls training/ and models/)
 ├── data/README.md             # source, licence, provenance, annotation guideline
 ├── tests/                     # pytest: contract, helpers, pipeline, tiny end-to-end train
@@ -118,6 +119,7 @@ predict("Haridra is useful in Kushta and reduces Kapha.")
 * `evidence`: the exact sentence/clause of the input containing both entities.
 * `source`: description of the training corpus, or the reference passed as `predict(text, source=...)`.
 * `NO_RELATION` pairs are omitted from `predict()`; `predict_detailed(..., include_no_relation=True)` shows them.
+* `python report.py "<sentence>" --out report.html` writes the `predict_detailed()` result to a page.
 
 ## 10. Audit of the original notebooks
 
@@ -153,7 +155,7 @@ Member 1 notebook (reference only; not modified): adds hand-written "anchor" sen
 ## 13. Verification status
 
 Run so far (Python 3.12, CPU):
-* `pytest -q tests/` — 42 passed, 1 skipped (real-weights test) with torch 2.16.0 and transformers 5.27.1. An earlier version of the suite (39 tests) also passed with torch 2.14.1 on transformers 5.19.0 **and** 4.46.3.
+* `pytest -q tests/` — 46 passed, 1 skipped (real-weights test) with torch 2.16.0 and transformers 5.27.1. An earlier version of the suite (39 tests) also passed with torch 2.14.1 on transformers 5.19.0 **and** 4.46.3.
 * Tests cover: import without loading, empty/None/non-string input, missing artifacts, unreadable metadata, refusal of untrained artifacts, wrong label schema, output keys/types, label set, confidence range, evidence and cue alignment to the input, source override, save/reload, entity finder, markers, rollout maths, weak-label rules, chapter split, Cohen's κ, HTML parser (synthetic page), and a 1-epoch train → save → reload → `predict()` run on a tiny random BERT.
 * Notebook: valid nbformat; every code cell parses.
 

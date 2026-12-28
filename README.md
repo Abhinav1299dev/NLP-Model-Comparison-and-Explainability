@@ -22,6 +22,17 @@ predict("Haridra is useful in Kushta and reduces Kapha.")
 #   "confidence": ..., "evidence": "...", "explanation_cues": [...]}, ...]
 ```
 
+`report.py` puts the same result on a page: the relation, how sure the model is, and how much weight each word had.
+
+![Two relations found in one sentence, with word weights and probabilities](docs/screenshots/report.png)
+
+This is real output from the first training run, on sentences written for the example. The model learned from automatic labels, and its confidence is still low.
+
+```bash
+cd member2-delivery
+python report.py "Guduchi cures Jwara and pacifies Pitta."     # needs trained weights
+```
+
 | Stage | Approach |
 |---|---|
 | Corpus | Charaka Samhita (Nidana and Chikitsa Sthana), English translation with verse references and provenance |
@@ -38,12 +49,13 @@ Design decisions, the labelling guideline, the evaluation plan and known limitat
 |---|---|
 | Corpus loader, entity finder, weak labels, splits | Done |
 | Training and evaluation scripts, notebook | Done |
-| Inference API with explanations | Done |
-| Tests (42, including a 1-epoch train → save → reload → predict run on a tiny BERT) | Passing in CI |
-| Trained weights and reported F1 | Pending a GPU training run |
+| Inference API with explanations, HTML report | Done |
+| Tests (46, including a 1-epoch train → save → reload → predict run on a tiny BERT) | Passing in CI |
+| First training run, on automatic labels | Done; weights not published |
+| Reported F1 | Pending the hand-checked test set |
 | Shared Gradio app with the other team members' models | Pending integration |
 
-Until weights are trained, `predict()` raises a clear `Model2NotAvailableError` instead of returning made-up output.
+Without trained weights, `predict()` raises a clear `Model2NotAvailableError` instead of returning made-up output.
 
 ## Run the tests
 
