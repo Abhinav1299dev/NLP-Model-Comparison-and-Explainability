@@ -243,6 +243,11 @@ def test_entity_finder_longest_match_and_ambiguity():
     assert {"HERB", "DISEASE"} <= set(kushtha.types)
 
 
+def test_consumption_of_food_is_not_a_disease():
+    ents = m2.find_entities("Excess consumption of raw milk aggravates kapha.")
+    assert [e.text for e in ents] == ["milk", "kapha"]
+
+
 def test_entity_finder_word_boundaries():
     assert m2.find_entities("vatara kaphaja pittala") == []
 

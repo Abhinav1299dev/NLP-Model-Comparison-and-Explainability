@@ -87,7 +87,7 @@ RELATION_SIGNATURES: dict[str, tuple[frozenset[str], frozenset[str]]] = {
 # match wins.  Terms with several plausible types are listed under each type.
 # ---------------------------------------------------------------------------
 
-LEXICON_VERSION = "2026-10-15.1"
+LEXICON_VERSION = "2026-12-28.1"
 
 ENTITY_LEXICON: dict[str, dict[str, list[str]]] = {
     "HERB": {
@@ -162,7 +162,7 @@ ENTITY_LEXICON: dict[str, dict[str, list[str]]] = {
         "Unmada": ["unmada", "insanity"],
         "Apasmara": ["apasmara", "epilepsy"],
         "Shosha": ["shosha"],
-        "Rajayakshma": ["rajayakshma", "consumption"],
+        "Rajayakshma": ["rajayakshma"],  # not "consumption": in this text that means eating
         "Visarpa": ["visarpa", "erysipelas"],
         "Udara": ["udara roga", "ascites"],
         "Shvayathu": ["shvayathu", "shotha", "oedema", "edema"],
