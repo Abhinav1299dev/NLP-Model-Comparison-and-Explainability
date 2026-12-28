@@ -37,3 +37,12 @@ def test_calibration_error():
     assert evaluate.calibration_error([True, True, True, False], [0.75] * 4) == 0.0
     assert evaluate.calibration_error([False, False], [0.9, 0.9]) == 0.9   # sure and wrong
     assert evaluate.calibration_error([True, False], [1.0, 1.0]) == 0.5    # 1.0 falls in the last bin
+
+
+def test_temperature_softens_an_overconfident_model():
+    torch = pytest.importorskip("torch")
+    scores = torch.tensor([[8.0, 0.0]] * 4)          # almost certain of the first label
+    targets = torch.tensor([0, 0, 0, 1])             # but right three times in four
+    t = evaluate.fit_temperature(scores, targets)
+    assert t > 1
+    assert float(torch.softmax(scores[0] / t, 0)[0]) == pytest.approx(0.75, abs=0.02)

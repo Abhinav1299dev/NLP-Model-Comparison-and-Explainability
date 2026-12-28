@@ -215,6 +215,23 @@ def test_detailed_offsets_align_with_original_text(fixture_weights):
         assert d["explanation_method"].startswith("attention_rollout")
 
 
+def test_temperature_changes_confidence_but_not_the_relation(fixture_weights):
+    before = m2.predict(SAMPLE)
+    meta_path = fixture_weights / m2.METADATA_FILENAME
+    meta_path.write_text(json.dumps({**json.loads(meta_path.read_text()), "temperature": 4.0}))
+    m2.reset()
+    after = m2.predict(SAMPLE)
+    assert [r["relation"] for r in after] == [r["relation"] for r in before]
+    # TREATS is the fixture's top label.  A runner-up, chosen because TREATS is impossible for the pair, may rise.
+    treats = [(a["confidence"], b["confidence"]) for a, b in zip(after, before) if a["relation"] == "TREATS"]
+    assert treats and all(a < b for a, b in treats)
+
+    meta_path.write_text(json.dumps({**json.loads(meta_path.read_text()), "temperature": 0}))
+    m2.reset()
+    with pytest.raises(m2.Model2NotAvailableError, match="temperature"):
+        m2.predict(SAMPLE)
+
+
 def test_source_override_is_preserved(fixture_weights):
     ref = "Charak Samhita New Edition, Chikitsa Sthana 7, verse 12 (test reference)"
     out = m2.predict(SAMPLE, source=ref)

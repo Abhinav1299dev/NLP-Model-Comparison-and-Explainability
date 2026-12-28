@@ -207,6 +207,7 @@ def test_end_to_end_tiny_training_save_and_reload(tmp_path, monkeypatch):
     meta = train(str(data), str(out), cfg)
     assert meta["status"] == "trained"
     assert "WEAK" in meta["evaluation"]["weak_label_test"]["label_type"]
+    assert meta["temperature"] > 0 and meta["calibrated_on"]
     assert not meta["split_report"]["group_overlap"]
 
     monkeypatch.setenv("MODEL2_WEIGHTS_DIR", str(out))

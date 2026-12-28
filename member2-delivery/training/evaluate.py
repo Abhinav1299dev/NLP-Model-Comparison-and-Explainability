@@ -50,33 +50,56 @@ def _metrics(y_true: list[str], y_pred: list[str]) -> dict:
             "per_label": per, "confusion": confusion, "labels_evaluated": labels}
 
 
-def classify(model, tokenizer, records: list[dict], max_length: int, device, batch_size: int = 32):
+def classify(model, tokenizer, records: list[dict], max_length: int, device, batch_size: int = 32,
+             temperature: float = 1.0):
     """Constrained predictions ``[(label, confidence, probs)]`` for fixed candidate pairs."""
     import torch
 
-    model.eval()
     id2label = {int(k): v for k, v in model.config.id2label.items()}
     label2id = {v: k for k, v in id2label.items()}
     preds = []
+    for r, p in zip(records, torch.softmax(logits(model, tokenizer, records, max_length, device, batch_size)
+                                           / temperature, dim=-1)):
+        allowed = allowed_labels(r["head_type"], r["tail_type"])
+        best = max(allowed, key=lambda lab: float(p[label2id[lab]]))
+        preds.append((best, float(p[label2id[best]]), {id2label[j]: float(p[j]) for j in range(len(p))}))
+    return preds
+
+
+def logits(model, tokenizer, records: list[dict], max_length: int, device, batch_size: int = 32):
+    """Raw classifier scores, one row per record."""
+    import torch
+
+    model.eval()
+    rows = []
     for i in range(0, len(records), batch_size):
         chunk = records[i:i + batch_size]
         texts = [mark_entities(r["sentence"], (r["head_start"], r["head_end"]), (r["tail_start"], r["tail_end"]))[0]
                  for r in chunk]
         enc = tokenizer(texts, truncation=True, max_length=max_length, padding=True, return_tensors="pt").to(device)
         with torch.inference_mode():
-            probs = torch.softmax(model(**enc).logits.float(), dim=-1).cpu()
-        for r, p in zip(chunk, probs):
-            allowed = allowed_labels(r["head_type"], r["tail_type"])
-            best = max(allowed, key=lambda l: float(p[label2id[l]]))
-            preds.append((best, float(p[label2id[best]]), {id2label[j]: float(p[j]) for j in range(len(p))}))
-    return preds
+            rows.append(model(**enc).logits.float().cpu())
+    return torch.cat(rows)
+
+
+def fit_temperature(scores, targets) -> float:
+    """Temperature that gives the true labels the highest likelihood (Guo et al., 2017).
+
+    Dividing every score by one number changes how confident the model is, never
+    which label it picks.  Fit it on the dev chapters, not on train or test.
+    """
+    import torch
+
+    candidates = torch.logspace(-1, 1, 201)  # 0.1 to 10
+    losses = [float(torch.nn.functional.cross_entropy(scores / t, targets)) for t in candidates]
+    return round(float(candidates[losses.index(min(losses))]), 4)
 
 
 def evaluate_records(model, tokenizer, records: list[dict], max_length: int, device,
-                     errors_path: Optional[Path] = None) -> dict:
+                     errors_path: Optional[Path] = None, temperature: float = 1.0) -> dict:
     if not records:
         return {"n": 0, "macro_f1": 0.0, "note": "empty evaluation set"}
-    preds = classify(model, tokenizer, records, max_length, device)
+    preds = classify(model, tokenizer, records, max_length, device, temperature=temperature)
     y_true = [final_label(r) for r in records]
     y_pred = [p[0] for p in preds]
     m = _metrics(y_true, y_pred)
@@ -160,7 +183,8 @@ def main() -> None:
     model.to(device)
     meta = json.loads((Path(args.weights) / "member2_metadata.json").read_text())
     res = {"label_type": "GOLD" if gold else "WEAK (rule-generated; not verified accuracy)",
-           "model": evaluate_records(model, tok, use, meta.get("max_length", 256), device, Path(args.errors))}
+           "model": evaluate_records(model, tok, use, meta.get("max_length", 256), device, Path(args.errors),
+                                     meta.get("temperature", 1.0))}
     if gold:
         res["rule_baseline"] = rule_baseline(gold)
     print(json.dumps(res, indent=2))

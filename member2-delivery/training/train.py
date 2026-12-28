@@ -17,6 +17,7 @@ import json
 import logging
 import random
 import time
+from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Optional
@@ -81,7 +82,7 @@ def train(data_path: str, out_dir: str, cfg: TrainConfig, gold_test: Optional[st
     from torch.utils.data import DataLoader, TensorDataset
     from transformers import AutoModelForSequenceClassification, AutoTokenizer, get_linear_schedule_with_warmup
 
-    from training.evaluate import evaluate_records
+    from training.evaluate import evaluate_records, fit_temperature, logits
 
     set_seed(cfg.seed)
     records = trainable(read_jsonl(data_path))
@@ -147,13 +148,17 @@ def train(data_path: str, out_dir: str, cfg: TrainConfig, gold_test: Optional[st
                 break
 
     best_model = AutoModelForSequenceClassification.from_pretrained(out).to(device)
+    temperature = 1.0
+    if split["dev"]:
+        temperature = fit_temperature(logits(best_model, tokenizer, split["dev"], cfg.max_length, device),
+                                      torch.tensor([LABELS.index(final_label(r)) for r in split["dev"]]))
     test_metrics = evaluate_records(best_model, tokenizer, split["test"], cfg.max_length, device,
-                                    errors_path=out / "test_errors_weak.csv")
+                                    errors_path=out / "test_errors_weak.csv", temperature=temperature)
     gold_metrics = None
     if gold_test:
         gold = [r for r in read_jsonl(gold_test) if r.get("gold_relation")]
         gold_metrics = evaluate_records(best_model, tokenizer, gold, cfg.max_length, device,
-                                        errors_path=out / "test_errors_gold.csv")
+                                        errors_path=out / "test_errors_gold.csv", temperature=temperature)
     data_hash = hashlib.sha256(Path(data_path).read_bytes()).hexdigest()
     meta = {
         "status": "trained",
@@ -173,7 +178,9 @@ def train(data_path: str, out_dir: str, cfg: TrainConfig, gold_test: Optional[st
                                 "not verified accuracy"},
             "gold_test": ({**gold_metrics, "label_type": "GOLD (manually reviewed)"} if gold_metrics else None),
         },
-        "confidence_calibrated": False,
+        "temperature": temperature,
+        "confidence_calibrated": bool(split["dev"]),
+        "calibrated_on": dict(Counter(r["label_origin"] for r in split["dev"])),
         "trained_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "corpus": "Charak Samhita New Edition (carakasamhitaonline.com), CC BY-NC-SA 4.0",
     }

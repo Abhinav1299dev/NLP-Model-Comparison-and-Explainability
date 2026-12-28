@@ -502,8 +502,12 @@ def _load() -> dict[str, Any]:
         device = torch.device(device_name)
         model.to(device)
         model.eval()
+        temperature = meta.get("temperature", 1.0)
+        if not isinstance(temperature, (int, float)) or not temperature > 0:
+            raise Model2NotAvailableError(f"Invalid temperature {temperature!r} in '{path / METADATA_FILENAME}'.")
         _STATE.clear()
         _STATE.update(
+            temperature=float(temperature),
             dir=str(path), model=model, tokenizer=tokenizer, device=device, meta=meta,
             id2label=id2label, label2id={v: k for k, v in id2label.items()},
             max_length=int(meta.get("max_length", DEFAULT_MAX_LENGTH)),
@@ -587,8 +591,8 @@ def predict_detailed(
 
     Each item contains the team-schema keys plus: ``input_text``,
     ``evidence_span``, ``head_span``/``tail_span``, ``head_type``/``tail_type``,
-    ``head_canonical``/``tail_canonical``, ``probabilities`` (all labels, raw
-    softmax), ``allowed_labels``, ``explanation_method`` and
+    ``head_canonical``/``tail_canonical``, ``probabilities`` (all labels, after
+    temperature), ``allowed_labels``, ``explanation_method`` and
     ``token_attributions`` (every word with character offsets).
     """
     clean = _validate_text(text)
@@ -624,7 +628,7 @@ def predict_detailed(
             out = model(**enc, output_attentions=True)
         if not out.attentions:
             raise Model2Error("Model returned no attention weights; eager attention is required for rollout.")
-        probs = torch.softmax(out.logits.float(), dim=-1).cpu()
+        probs = torch.softmax(out.logits.float() / state["temperature"], dim=-1).cpu()
 
         for i, (h, t, ht, tt) in enumerate(pairs):
             ids = enc["input_ids"][i].tolist()
@@ -681,8 +685,9 @@ def predict(text: str, source: Optional[str] = None) -> list[dict]:
     Empty/whitespace/``None`` input returns ``[]``; non-string input raises
     ``TypeError``; missing artifacts raise :class:`Model2NotAvailableError`.
 
-    ``confidence`` is the raw softmax probability of the returned label from the
-    fine-tuned classifier.  It has not been calibrated.
+    ``confidence`` is the softmax probability of the returned label after the
+    temperature in the metadata is applied (1.0, no change, if there is none).
+    Training fits it on the dev chapters, whose labels are weak unless reviewed.
     ``source`` optionally attaches a corpus reference (e.g. a verse id) to every
     prediction; otherwise a description of the model's training source is used.
     """
