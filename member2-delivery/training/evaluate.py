@@ -79,6 +79,7 @@ def evaluate_records(model, tokenizer, records: list[dict], max_length: int, dev
     y_true = [final_label(r) for r in records]
     y_pred = [p[0] for p in preds]
     m = _metrics(y_true, y_pred)
+    m["majority_baseline_macro_f1"] = majority_baseline(y_true)["macro_f1"]
     m["reference_label_origins"] = dict(Counter(r["label_origin"] for r in records))
     if errors_path:
         errors_path = Path(errors_path)
@@ -99,6 +100,12 @@ def rule_baseline(gold_records: list[dict]) -> dict:
     y_true = [r["gold_relation"] for r in gold_records]
     y_pred = [r.get("weak_relation") or "NO_RELATION" for r in gold_records]
     return _metrics(y_true, y_pred)
+
+
+def majority_baseline(y_true: list[str]) -> dict:
+    """Scores for always answering the most common label. A model has to beat this to be useful."""
+    most_common = Counter(y_true).most_common(1)[0][0]
+    return {"label": most_common, **_metrics(y_true, [most_common] * len(y_true))}
 
 
 def main() -> None:
