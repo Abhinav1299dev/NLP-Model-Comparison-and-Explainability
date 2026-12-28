@@ -36,9 +36,10 @@ import math
 import os
 import re
 import threading
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -289,7 +290,7 @@ _HERB_BEFORE = re.compile(r"\b(?:paste|powder|roots?|decoction|oil)\s+of\s+$", r
 _MAX_LIST_GAP = 40  # characters between two items of the same list
 
 
-def _reading(text: str, entities: list[Entity], i: int) -> Optional[str]:
+def _reading(text: str, entities: list[Entity], i: int) -> str | None:
     """``"HERB"`` or ``"DISEASE"`` when the context settles an ambiguous mention, else ``None``."""
     ent = entities[i]
     before, after = text[:ent.start], text[ent.end:]
@@ -312,7 +313,9 @@ def _resolve(text: str, entities: list[Entity]) -> list[Entity]:
     out = []
     for i, ent in enumerate(entities):
         reading = _reading(text, entities, i) if {"HERB", "DISEASE"} <= set(ent.types) else None
-        out.append(Entity(ent.text, ent.start, ent.end, (reading,), {reading: ent.canonical[reading]}) if reading else ent)
+        if reading:
+            ent = Entity(ent.text, ent.start, ent.end, (reading,), {reading: ent.canonical[reading]})
+        out.append(ent)
     return out
 
 
@@ -372,7 +375,7 @@ def allowed_labels(head_type: str, tail_type: str) -> list[str]:
     return out
 
 
-def mark_entities(text: str, head: tuple[int, int], tail: tuple[int, int]) -> tuple[str, list[Optional[int]]]:
+def mark_entities(text: str, head: tuple[int, int], tail: tuple[int, int]) -> tuple[str, list[int | None]]:
     """Insert ``[E1] … [/E1]`` / ``[E2] … [/E2]`` markers.
 
     Returns the marked string and a list mapping every character of the marked
@@ -387,7 +390,7 @@ def mark_entities(text: str, head: tuple[int, int], tail: tuple[int, int]) -> tu
         key=lambda x: (x[0], 0 if x[1].startswith(" ") else 1),
     )
     out: list[str] = []
-    mapping: list[Optional[int]] = []
+    mapping: list[int | None] = []
     pos = 0
     for at, marker in inserts:
         out.append(text[pos:at])
@@ -546,8 +549,8 @@ def reset() -> None:
 # ---------------------------------------------------------------------------
 
 def _word_cues(
-    tokens: list[str], offsets: list[tuple[int, int]], word_ids: list[Optional[int]],
-    scores: list[float], mapping: list[Optional[int]], sentence: Sentence, special: set[str],
+    tokens: list[str], offsets: list[tuple[int, int]], word_ids: list[int | None],
+    scores: list[float], mapping: list[int | None], sentence: Sentence, special: set[str],
 ) -> list[dict[str, Any]]:
     """Merge sub-word rollout scores into words aligned to the original input.
 
@@ -555,7 +558,7 @@ def _word_cues(
     entity markers are excluded; scores are renormalised over the remaining words.
     """
     words: list[dict[str, Any]] = []
-    prev_wid: Optional[int] = None
+    prev_wid: int | None = None
     for tok, (s, e), wid, score in zip(tokens, offsets, word_ids, scores):
         if tok in special or e <= s or wid is None:
             prev_wid = None
@@ -578,7 +581,7 @@ def _word_cues(
     return words
 
 
-def _validate_text(text: Any) -> Optional[str]:
+def _validate_text(text: Any) -> str | None:
     if text is None:
         return None
     if not isinstance(text, str):
@@ -587,7 +590,7 @@ def _validate_text(text: Any) -> Optional[str]:
 
 
 def predict_detailed(
-    text: str, source: Optional[str] = None, top_k: int = DEFAULT_TOP_K_CUES,
+    text: str, source: str | None = None, top_k: int = DEFAULT_TOP_K_CUES,
     include_no_relation: bool = False,
 ) -> list[dict[str, Any]]:
     """Full diagnostic output for every classified candidate pair.
@@ -681,7 +684,7 @@ def predict_detailed(
     return results
 
 
-def predict(text: str, source: Optional[str] = None) -> list[dict]:
+def predict(text: str, source: str | None = None) -> list[dict]:
     """Team contract: extract relations from ``text``.
 
     Returns a list of dictionaries with exactly the keys in ``OUTPUT_KEYS``.

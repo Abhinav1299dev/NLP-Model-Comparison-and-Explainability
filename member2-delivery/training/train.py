@@ -20,10 +20,8 @@ import time
 from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Optional
 
-from models.model2 import (BASE_CHECKPOINT, ENTITY_MARKERS, LABELS, LEXICON_VERSION,
-                           METADATA_FILENAME, mark_entities)
+from models.model2 import BASE_CHECKPOINT, ENTITY_MARKERS, LABELS, LEXICON_VERSION, METADATA_FILENAME, mark_entities
 from training.data import final_label, group_split, read_jsonl, split_report, trainable
 
 logger = logging.getLogger(__name__)
@@ -75,8 +73,8 @@ def encode(records: list[dict], tokenizer, max_length: int):
     return {k: v[sel] for k, v in enc.items()}, torch.tensor(labels, dtype=torch.long)[sel]
 
 
-def train(data_path: str, out_dir: str, cfg: TrainConfig, gold_test: Optional[str] = None,
-          test_chapters: Optional[list[str]] = None) -> dict:
+def train(data_path: str, out_dir: str, cfg: TrainConfig, gold_test: str | None = None,
+          test_chapters: list[str] | None = None) -> dict:
     import numpy as np
     import torch
     from torch.utils.data import DataLoader, TensorDataset

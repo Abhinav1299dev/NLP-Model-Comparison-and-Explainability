@@ -1,0 +1,7 @@
+line-length = 120
+target-version = "py312"
+extend-exclude = ["notebooks"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["B905", "E741"]  # zip() without strict=, and "l" for a label in short comprehensions

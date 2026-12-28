@@ -13,12 +13,11 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Optional
 
 from models.model2 import Model2NotAvailableError, predict
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("text", nargs="*", help="read from standard input when neither this nor --file is given")
     parser.add_argument("--file", type=Path, help="UTF-8 text file")

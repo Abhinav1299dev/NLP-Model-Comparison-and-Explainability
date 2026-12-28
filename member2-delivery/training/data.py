@@ -19,8 +19,8 @@ import hashlib
 import json
 import random
 from collections import Counter, defaultdict
+from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import Iterable, Optional, Sequence
 
 from models.model2 import LABELS, allowed_labels
 
@@ -83,7 +83,7 @@ def merge_gold(records: list[dict], reviewed: Sequence[dict]) -> list[dict]:
     return out
 
 
-def final_label(rec: dict) -> Optional[str]:
+def final_label(rec: dict) -> str | None:
     return rec.get("gold_relation") or rec.get("weak_relation")
 
 
@@ -92,7 +92,7 @@ def trainable(records: Iterable[dict]) -> list[dict]:
 
 
 def group_split(records: list[dict], test_frac: float = 0.2, dev_frac: float = 0.1,
-                seed: int = 42, test_groups: Optional[Sequence[str]] = None) -> dict[str, list[dict]]:
+                seed: int = 42, test_groups: Sequence[str] | None = None) -> dict[str, list[dict]]:
     """Split by chapter group so no chapter appears in two splits.
 
     Groups are shuffled with ``seed`` and greedily assigned to test, then dev,

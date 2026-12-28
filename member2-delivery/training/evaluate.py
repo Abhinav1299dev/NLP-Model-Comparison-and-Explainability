@@ -23,7 +23,6 @@ import json
 import random
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Optional
 
 from models.model2 import LABELS, allowed_labels, mark_entities
 from training.data import final_label, read_jsonl
@@ -96,7 +95,7 @@ def fit_temperature(scores, targets) -> float:
 
 
 def evaluate_records(model, tokenizer, records: list[dict], max_length: int, device,
-                     errors_path: Optional[Path] = None, temperature: float = 1.0) -> dict:
+                     errors_path: Path | None = None, temperature: float = 1.0) -> dict:
     if not records:
         return {"n": 0, "macro_f1": 0.0, "note": "empty evaluation set"}
     preds = classify(model, tokenizer, records, max_length, device, temperature=temperature)
@@ -135,7 +134,7 @@ def majority_baseline(y_true: list[str]) -> dict:
 
 
 def macro_f1_interval(y_true: list[str], y_pred: list[str], groups: list[str],
-                      samples: int = 1000, seed: int = 42) -> Optional[list[float]]:
+                      samples: int = 1000, seed: int = 42) -> list[float] | None:
     """95% bootstrap interval for macro-F1, or ``None`` with fewer than two chapters.
 
     Whole chapters are resampled, not single pairs: pairs from one chapter share

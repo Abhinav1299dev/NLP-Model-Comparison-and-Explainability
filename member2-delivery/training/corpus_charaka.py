@@ -36,10 +36,10 @@ import json
 import logging
 import re
 import time
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Iterable, Optional
-from urllib.parse import unquote, urlparse, parse_qs
+from urllib.parse import parse_qs, unquote, urlparse
 
 logger = logging.getLogger(__name__)
 
@@ -66,18 +66,19 @@ class VerseUnit:
     sthana: str
     chapter_no: int
     chapter_title: str
-    topic: Optional[str]
+    topic: str | None
     verse_ref: str
     text: str
     url: str
-    revision_id: Optional[str]
-    doi: Optional[str]
+    revision_id: str | None
+    doi: str | None
     license: str = LICENSE
     corpus: str = CORPUS_NAME
 
     @property
     def source_ref(self) -> str:
-        ref = f"Charak Samhita New Edition, {self.sthana} Sthana {self.chapter_no} ({self.chapter_title}), verse {self.verse_ref}"
+        ref = (f"Charak Samhita New Edition, {self.sthana} Sthana {self.chapter_no} ({self.chapter_title}), "
+               f"verse {self.verse_ref}")
         if self.doi:
             ref += f", DOI {self.doi}"
         return ref + f", {self.license}"
@@ -111,7 +112,7 @@ def _content_root(html: str):
     return soup, root
 
 
-def _revision_id(soup) -> Optional[str]:
+def _revision_id(soup) -> str | None:
     for a in soup.find_all("a", href=True):
         q = parse_qs(urlparse(a["href"]).query)
         if "oldid" in q:
@@ -162,7 +163,7 @@ def parse_chapter(html: str, title: str) -> list[VerseUnit]:
 
     units: list[VerseUnit] = []
     in_section = False
-    topic: Optional[str] = None
+    topic: str | None = None
     buffer: list[str] = []
     for el in root.find_all(["h2", "h3", "p", "li"]):
         if el.name == "h2":
@@ -215,7 +216,7 @@ def discover_chapters(sthana: str, cache_dir: Path) -> list[str]:
 
 def load_corpus(
     sthanas: Iterable[str] = ("Nidana", "Chikitsa"), cache_dir: Path | str = "data/raw/charaka",
-    max_pages: Optional[int] = None,
+    max_pages: int | None = None,
 ) -> list[VerseUnit]:
     """Download (or read from cache), verify and parse the requested sthanas."""
     cache = Path(cache_dir)
@@ -260,7 +261,7 @@ def read_units(path: Path | str) -> list[VerseUnit]:
         return [VerseUnit(**json.loads(line)) for line in fh if line.strip()]
 
 
-def main(argv: Optional[list[str]] = None) -> None:
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", default="data/processed/charaka_units.jsonl")
     ap.add_argument("--cache", default="data/raw/charaka")

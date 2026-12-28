@@ -9,9 +9,9 @@ attention-rollout weight of each word. Needs trained weights, like ``predict``.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterable
 from html import escape
 from pathlib import Path
-from typing import Iterable
 
 STYLE = """
 body{margin:0;background:#fff;color:#1c2430;font:16px/1.55 "Segoe UI",system-ui,sans-serif}

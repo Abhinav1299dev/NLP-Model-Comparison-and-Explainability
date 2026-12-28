@@ -18,8 +18,15 @@ sys.path.insert(0, str(ROOT))
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
 import models.model2 as m2  # noqa: E402
-from training.data import (cohens_kappa, export_review_sheet, group_split, merge_gold,  # noqa: E402
-                           read_review_sheet, split_report, trainable)
+from training.data import (  # noqa: E402
+    cohens_kappa,
+    export_review_sheet,
+    group_split,
+    merge_gold,
+    read_review_sheet,
+    split_report,
+    trainable,
+)
 from training.weak_labels import candidates_from_text, weak_label  # noqa: E402
 
 
@@ -109,8 +116,10 @@ def _review(tmp_path, label):
     recs = [c.__dict__ for c in candidates_from_text("Guduchi alleviates pitta.", "u1", "ref", "G1")]
     sheet = tmp_path / "sheet.csv"
     assert export_review_sheet(recs, sheet) == 1
-    sheet.write_text(sheet.read_text(encoding="utf-8").replace(",weak_positive,active:alleviates,,",
-                                                               f",weak_positive,active:alleviates,{label},"), encoding="utf-8")
+    unlabelled = ",weak_positive,active:alleviates,"
+    text = sheet.read_text(encoding="utf-8")
+    assert text.count(unlabelled) == 1
+    sheet.write_text(text.replace(unlabelled, unlabelled + label), encoding="utf-8")
     return recs, read_review_sheet(sheet)
 
 
@@ -181,7 +190,6 @@ def test_end_to_end_tiny_training_save_and_reload(tmp_path, monkeypatch):
     from transformers import BertConfig, BertForMaskedLM
 
     from tests._fixtures import tiny_tokenizer
-
     from training.data import write_jsonl
     from training.train import TrainConfig, train
 

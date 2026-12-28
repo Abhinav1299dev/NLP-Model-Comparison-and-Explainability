@@ -27,15 +27,15 @@ must not be reported as ground truth.  Every candidate carries
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
-from typing import Iterable, Optional
 
 from models.model2 import Sentence, allowed_labels, candidate_pairs, find_entities, split_sentences
 
 MAX_GAP_TOKENS = 12
 
-_REDUCE = r"(?:alleviat\w*|pacif\w*|reduc\w*|subdu\w*|mitigat\w*|balanc\w*|decreas\w*|calm\w*|normali[sz]\w*|correct\w*)"
-_TREAT = r"(?:cur(?:e|es|ed|ing|ative|able)\b|treat\w*|heal\w*|remov\w*|destroy\w*|overcom\w*|reliev\w*|eradicat\w*|useful\s+(?:in|for)|effective\s+(?:in|for|against)|indicated\s+(?:in|for)|beneficial\s+(?:in|for)|good\s+for|best\s+(?:in|for)|prescribed\s+(?:in|for)|(?:is|are)\s+(?:a\s+)?remed\w*\s+for)"
+_REDUCE = r"(?:alleviat\w*|pacif\w*|reduc\w*|subdu\w*|mitigat\w*|balanc\w*|decreas\w*|calm\w*|normali[sz]\w*|correct\w*)"  # noqa: E501
+_TREAT = r"(?:cur(?:e|es|ed|ing|ative|able)\b|treat\w*|heal\w*|remov\w*|destroy\w*|overcom\w*|reliev\w*|eradicat\w*|useful\s+(?:in|for)|effective\s+(?:in|for|against)|indicated\s+(?:in|for)|beneficial\s+(?:in|for)|good\s+for|best\s+(?:in|for)|prescribed\s+(?:in|for)|(?:is|are)\s+(?:a\s+)?remed\w*\s+for)"  # noqa: E501
 _AGGRAVATE = r"(?:aggravat\w*|provok\w*|vitiat\w*|increas\w*|excit\w*|imbalanc\w*)"
 _PROPERTY = r"(?:is|are|has|have|having|possess\w*|with|of)"
 _CAUSAL = r"(?:caus\w*|lead\w*\s+to|result\w*\s+in|produc\w*|manifest\w*|etiolog\w*|due\s+to)"
@@ -59,19 +59,19 @@ class Candidate:
     tail_start: int
     tail_end: int
     tail_type: str
-    weak_relation: Optional[str]
+    weak_relation: str | None
     label_origin: str
     rule: str
-    gold_relation: Optional[str] = None
-    reviewer: Optional[str] = None
-    review_note: Optional[str] = None
+    gold_relation: str | None = None
+    reviewer: str | None = None
+    review_note: str | None = None
 
     @property
-    def relation(self) -> Optional[str]:
+    def relation(self) -> str | None:
         return self.gold_relation or self.weak_relation
 
 
-def _relation_from_trigger(trigger: str, tail_type: str) -> Optional[str]:
+def _relation_from_trigger(trigger: str, tail_type: str) -> str | None:
     t = trigger.lower()
     if re.fullmatch(_AGGRAVATE, t, re.I):
         return "AGGRAVATES" if tail_type == "DOSHA" else None
@@ -83,7 +83,7 @@ def _relation_from_trigger(trigger: str, tail_type: str) -> Optional[str]:
 
 
 def weak_label(sentence: str, h_span: tuple[int, int], t_span: tuple[int, int],
-               head_type: str, tail_type: str) -> tuple[Optional[str], str, str]:
+               head_type: str, tail_type: str) -> tuple[str | None, str, str]:
     """Return ``(relation, label_origin, rule)`` for one candidate pair."""
     hs, he = h_span
     ts, te = t_span
