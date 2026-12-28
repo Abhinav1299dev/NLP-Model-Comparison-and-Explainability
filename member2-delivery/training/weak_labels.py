@@ -35,7 +35,7 @@ from models.model2 import Sentence, allowed_labels, candidate_pairs, find_entiti
 MAX_GAP_TOKENS = 12
 
 _REDUCE = r"(?:alleviat\w*|pacif\w*|reduc\w*|subdu\w*|mitigat\w*|balanc\w*|decreas\w*|calm\w*|normali[sz]\w*|correct\w*)"
-_TREAT = r"(?:cur\w*|treat\w*|heal\w*|remov\w*|destroy\w*|overcom\w*|reliev\w*|eradicat\w*|useful\s+(?:in|for)|effective\s+(?:in|for|against)|indicated\s+(?:in|for)|beneficial\s+(?:in|for)|good\s+for|best\s+(?:in|for)|prescribed\s+(?:in|for)|(?:is|are)\s+(?:a\s+)?remed\w*\s+for)"
+_TREAT = r"(?:cur(?:e|es|ed|ing|ative|able)\b|treat\w*|heal\w*|remov\w*|destroy\w*|overcom\w*|reliev\w*|eradicat\w*|useful\s+(?:in|for)|effective\s+(?:in|for|against)|indicated\s+(?:in|for)|beneficial\s+(?:in|for)|good\s+for|best\s+(?:in|for)|prescribed\s+(?:in|for)|(?:is|are)\s+(?:a\s+)?remed\w*\s+for)"
 _AGGRAVATE = r"(?:aggravat\w*|provok\w*|vitiat\w*|increas\w*|excit\w*|imbalanc\w*)"
 _PROPERTY = r"(?:is|are|has|have|having|possess\w*|with|of)"
 _CAUSAL = r"(?:caus\w*|lead\w*\s+to|result\w*\s+in|produc\w*|manifest\w*|etiolog\w*|due\s+to)"

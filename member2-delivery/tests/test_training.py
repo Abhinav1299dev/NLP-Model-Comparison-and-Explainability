@@ -43,6 +43,11 @@ def test_weak_positive_patterns(sentence, head, tail, expected):
     assert (rel, origin) == (expected, "weak_positive")
 
 
+def test_turmerics_latin_name_is_not_the_word_cure():
+    rel, origin, _rule = _label("Haridra (Curcuma longa) and kushtha are named here.", "Haridra", "kushtha")
+    assert (rel, origin) == ("NO_RELATION", "weak_negative")
+
+
 def test_negation_blocks_positive():
     rel, origin, _ = _label("Haridra does not alleviate kapha.", "Haridra", "kapha")
     assert origin != "weak_positive"
